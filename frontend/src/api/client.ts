@@ -90,3 +90,69 @@ async function apiRequest<T>(metodo: Metodo, ruta: string, body?: unknown): Prom
 export const apiGet = <T>(ruta: string): Promise<T> => apiRequest<T>('GET', ruta);
 export const apiPost = <T>(ruta: string, body: unknown = {}): Promise<T> => apiRequest<T>('POST', ruta, body);
 export const apiPatch = <T>(ruta: string, body: unknown = {}): Promise<T> => apiRequest<T>('PATCH', ruta, body);
+
+const errorDeSobre = (status: number, texto: string): ApiError => {
+  try {
+    const json = JSON.parse(texto) as ApiResponse<unknown>;
+    if (!json.ok) return new ApiError(status, json.error.code, json.error.message, camposPorNombre(json.error.details?.campos));
+  } catch {
+    /* respuesta no JSON */
+  }
+  return new ApiError(status, 'INVALID_RESPONSE', 'El servidor respondió de forma inesperada.');
+};
+
+/**
+ * POST multipart con avance de subida (0-100). Usa XMLHttpRequest porque
+ * fetch no informa el progreso del envío.
+ */
+export const apiSubirArchivo = <T>(
+  ruta: string,
+  campo: string,
+  archivo: File,
+  alAvanzar?: (porcentaje: number) => void,
+): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_URL}${ruta}`);
+    xhr.withCredentials = true; // cookie HttpOnly de sesión
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && alAvanzar) alAvanzar(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onerror = () =>
+      reject(new ApiError(0, 'NETWORK_ERROR', 'No se pudo conectar con el servidor. Verifica tu conexión o intenta más tarde.'));
+    xhr.onload = () => {
+      const ok = xhr.status >= 200 && xhr.status < 300;
+      if (!ok) {
+        reject(errorDeSobre(xhr.status, xhr.responseText));
+        return;
+      }
+      try {
+        resolve((JSON.parse(xhr.responseText) as { data: T }).data);
+      } catch {
+        reject(new ApiError(xhr.status, 'INVALID_RESPONSE', 'El servidor respondió de forma inesperada.'));
+      }
+    };
+    const datos = new FormData();
+    datos.append(campo, archivo);
+    xhr.send(datos);
+  });
+
+/** Descarga autenticada: trae el archivo con la cookie y lo guarda con `nombre`. */
+export const apiDescargar = async (ruta: string, nombre: string): Promise<void> => {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${ruta}`, { credentials: 'include' });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'No se pudo conectar con el servidor. Verifica tu conexión o intenta más tarde.');
+  }
+  if (!res.ok) throw errorDeSobre(res.status, await res.text());
+  const url = URL.createObjectURL(await res.blob());
+  const enlace = document.createElement('a');
+  enlace.href = url;
+  enlace.download = nombre;
+  document.body.appendChild(enlace);
+  enlace.click();
+  enlace.remove();
+  URL.revokeObjectURL(url);
+};

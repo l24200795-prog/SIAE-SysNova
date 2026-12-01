@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS ACTIVIDAD (
   id_actividad   INT          NOT NULL AUTO_INCREMENT,
   id_periodo     INT          NOT NULL,
   id_aula        INT          NOT NULL,
-  id_responsable INT          NOT NULL,
+  id_responsable INT          NULL, -- NULL = taller sin docente (se asigna por solicitud aprobada)
   nombre         VARCHAR(100) NOT NULL,
   descripcion    VARCHAR(500) NULL,
   dias           VARCHAR(60)  NOT NULL, -- p. ej. "Lunes, Miércoles"
@@ -100,6 +100,31 @@ CREATE TABLE IF NOT EXISTS ACTIVIDAD (
   CONSTRAINT CK_actividad_horas CHECK (hora_fin > hora_inicio),
   CONSTRAINT CK_actividad_cupo CHECK (cupo_maximo > 0),
   INDEX IX_actividad_periodo_estado (id_periodo, estado)
+) ENGINE = InnoDB;
+
+-- SCRUM-33: en bases creadas antes, id_responsable era NOT NULL. MODIFY es
+-- idempotente: volver a ejecutar este archivo no cambia nada.
+ALTER TABLE ACTIVIDAD MODIFY id_responsable INT NULL;
+
+-- SOLICITUD_RESPONSABLE (SCRUM-33 · PROPUESTA, debe revisarla el responsable de BD).
+-- Un docente pide ser responsable de un taller SIN docente; solo el
+-- Administrador la aprueba o rechaza. Al aprobar una, las demás pendientes del
+-- mismo taller se rechazan. Nunca se borran (historial).
+CREATE TABLE IF NOT EXISTS SOLICITUD_RESPONSABLE (
+  id_solicitud     INT      NOT NULL AUTO_INCREMENT,
+  id_actividad     INT      NOT NULL,
+  id_docente       INT      NOT NULL,
+  estado           ENUM('Pendiente', 'Aprobada', 'Rechazada') NOT NULL DEFAULT 'Pendiente',
+  fecha_solicitud  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  fecha_resolucion DATETIME NULL,
+  id_resuelve      INT      NULL, -- Administrador que aprobó/rechazó
+
+  CONSTRAINT PK_solicitud_responsable PRIMARY KEY (id_solicitud),
+  CONSTRAINT FK_solicitud_actividad FOREIGN KEY (id_actividad) REFERENCES ACTIVIDAD (id_actividad),
+  CONSTRAINT FK_solicitud_docente FOREIGN KEY (id_docente) REFERENCES USUARIO (id_usuario),
+  CONSTRAINT FK_solicitud_resuelve FOREIGN KEY (id_resuelve) REFERENCES USUARIO (id_usuario),
+  INDEX IX_solicitud_estado (estado, fecha_solicitud),
+  INDEX IX_solicitud_actividad_estado (id_actividad, estado)
 ) ENGINE = InnoDB;
 
 -- INSCRIPCION (Tabla 35). Se crea aquí porque el catálogo calcula
@@ -133,6 +158,35 @@ CREATE TABLE IF NOT EXISTS AVANCE_ACADEMICO (
   CONSTRAINT PK_avance_academico PRIMARY KEY (id_inscripcion),
   CONSTRAINT FK_avance_inscripcion FOREIGN KEY (id_inscripcion) REFERENCES INSCRIPCION (id_inscripcion),
   CONSTRAINT CK_avance_asistencia CHECK (porcentaje_asistencia BETWEEN 0 AND 100)
+) ENGINE = InnoDB;
+
+-- MATERIAL (Tabla 37 · MOD-004 · SCRUM-33). Columnas de materialDtoSchema.
+-- PROPUESTA: debe revisarla el responsable de BD.
+--  - ruta_archivo: SOLO el nombre generado dentro de uploads/materiales/
+--    (nunca una ruta absoluta ni el nombre que mandó el usuario).
+--  - tipo_mime: mismo catálogo que MIME_PERMITIDOS del contrato.
+CREATE TABLE IF NOT EXISTS MATERIAL (
+  id_material      INT          NOT NULL AUTO_INCREMENT,
+  id_actividad     INT          NOT NULL,
+  id_usuario_carga INT          NOT NULL,
+  nombre_original  VARCHAR(255) NOT NULL,
+  tipo_mime        VARCHAR(100) NOT NULL,
+  tamano_bytes     INT          NOT NULL,
+  ruta_archivo     VARCHAR(255) NOT NULL,
+  fecha_carga      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  CONSTRAINT PK_material PRIMARY KEY (id_material),
+  CONSTRAINT UK_material_ruta UNIQUE (ruta_archivo),
+  CONSTRAINT FK_material_actividad FOREIGN KEY (id_actividad) REFERENCES ACTIVIDAD (id_actividad),
+  CONSTRAINT FK_material_usuario FOREIGN KEY (id_usuario_carga) REFERENCES USUARIO (id_usuario),
+  CONSTRAINT CK_material_tipo_mime CHECK (tipo_mime IN (
+    'application/pdf',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'image/jpeg',
+    'image/png'
+  )),
+  CONSTRAINT CK_material_tamano CHECK (tamano_bytes > 0),
+  INDEX IX_material_actividad (id_actividad)
 ) ENGINE = InnoDB;
 
 -- =============================================================================

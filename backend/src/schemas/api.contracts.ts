@@ -464,9 +464,39 @@ export const actividadDtoSchema = z.object({
   lugares_disponibles: z.number().int(),
   estado: estadoActividadSchema,
   aula: aulaDtoSchema.pick({ id_aula: true, nombre: true, ubicacion: true }),
-  responsable: z.object({ id_usuario: z.number().int(), nombre: z.string() }),
+  /** null = taller sin docente asignado (PROPUESTA SCRUM-33). */
+  responsable: z.object({ id_usuario: z.number().int(), nombre: z.string() }).nullable(),
 });
 export type ActividadDTO = z.infer<typeof actividadDtoSchema>;
+
+/* ---- 4.3b SOLICITUD_RESPONSABLE (SCRUM-33 · PROPUESTA) --------------------
+ * Un Docente solicita ser responsable de un taller SIN docente; solo el
+ * Administrador la aprueba o rechaza. El docente sale del JWT.
+ * Pendiente de aprobación del líder técnico.
+ */
+export const ESTADOS_SOLICITUD = ['Pendiente', 'Aprobada', 'Rechazada'] as const;
+export const estadoSolicitudSchema = z.enum(ESTADOS_SOLICITUD);
+export type EstadoSolicitud = z.infer<typeof estadoSolicitudSchema>;
+
+/** Body de POST /actividades/:id/solicitud-responsable y de PATCH .../aprobar|rechazar. */
+export const confirmarSolicitudSchema = z
+  .object({
+    confirmacion: z.literal(true, { errorMap: () => ({ message: 'Debes confirmar la acción' }) }),
+  })
+  .strict();
+
+export const listarSolicitudesQuerySchema = z.object({ estado: estadoSolicitudSchema.optional() }).strict();
+
+export const solicitudResponsableDtoSchema = z.object({
+  id_solicitud: z.number().int(),
+  id_actividad: z.number().int(),
+  actividad_nombre: z.string(),
+  docente: z.object({ id_usuario: z.number().int(), nombre: z.string(), correo: z.string() }),
+  estado: estadoSolicitudSchema,
+  fecha_solicitud: z.string(),
+  fecha_resolucion: z.string().nullable(),
+});
+export type SolicitudResponsableDTO = z.infer<typeof solicitudResponsableDtoSchema>;
 
 /* ---- 4.4 PARAMETRO_SISTEMA (Tabla 38) ------------------------------------ */
 
@@ -807,6 +837,11 @@ export const API_ROUTES = [
   { method: 'POST', path: '/api/v1/actividades', modulo: 'MOD-002', ticket: 'SCRUM-24', roles: STAFF, body: 'crearActividadSchema', descripcion: 'Alta de taller (Borrador)' },
   { method: 'PATCH', path: '/api/v1/actividades/:id', modulo: 'MOD-002', ticket: 'SCRUM-24', roles: STAFF, body: 'actualizarActividadSchema', descripcion: 'Edita taller' },
   { method: 'PATCH', path: '/api/v1/actividades/:id/estado', modulo: 'MOD-002', ticket: 'SCRUM-24', roles: STAFF, body: 'cambiarEstadoActividadSchema', descripcion: "Cambia estado; 'Inactiva' = baja lógica" },
+  { method: 'POST', path: '/api/v1/actividades/:id/solicitud-responsable', modulo: 'MOD-002', ticket: 'SCRUM-33', roles: ['Docente'], body: 'confirmarSolicitudSchema', descripcion: 'Docente solicita un taller sin docente (PROPUESTA)' },
+  { method: 'GET', path: '/api/v1/solicitudes-responsable/me', modulo: 'MOD-002', ticket: 'SCRUM-33', roles: ['Docente'], descripcion: 'Mis solicitudes (PROPUESTA)' },
+  { method: 'GET', path: '/api/v1/solicitudes-responsable', modulo: 'MOD-002', ticket: 'SCRUM-33', roles: ['Administrador'], descripcion: 'Solicitudes por estado (PROPUESTA)' },
+  { method: 'PATCH', path: '/api/v1/solicitudes-responsable/:id/aprobar', modulo: 'MOD-002', ticket: 'SCRUM-33', roles: ['Administrador'], body: 'confirmarSolicitudSchema', descripcion: 'Aprueba: asigna el taller y rechaza las demás pendientes (PROPUESTA)' },
+  { method: 'PATCH', path: '/api/v1/solicitudes-responsable/:id/rechazar', modulo: 'MOD-002', ticket: 'SCRUM-33', roles: ['Administrador'], body: 'confirmarSolicitudSchema', descripcion: 'Rechaza la solicitud (PROPUESTA)' },
   { method: 'GET', path: '/api/v1/parametros/publicos', modulo: 'MOD-002', ticket: 'SCRUM-25', roles: 'public', descripcion: 'Asistencia mínima y tamaño máximo de archivo para validar en React (PROPUESTA)' },
   { method: 'GET', path: '/api/v1/parametros', modulo: 'MOD-002', ticket: 'SCRUM-25', roles: ['Administrador'], descripcion: 'Lista PARAMETRO_SISTEMA' },
   { method: 'PATCH', path: '/api/v1/parametros/:clave', modulo: 'MOD-002', ticket: 'SCRUM-25', roles: ['Administrador'], body: 'actualizarParametroSchema', descripcion: 'Actualiza un parámetro global' },

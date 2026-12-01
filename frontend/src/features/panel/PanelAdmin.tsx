@@ -18,6 +18,7 @@ import {
 } from '../../components/formulario';
 import { DOMINIO_INSTITUCIONAL, MATRICULA_LONGITUD, limpiarMatricula } from '../registro/validarRegistro';
 import PanelLayout, { InsigniaRol, TarjetaModulo } from './PanelLayout';
+import SolicitudesResponsable from './SolicitudesResponsable';
 
 interface NuevoUsuarioForm {
   nombre: string;
@@ -192,6 +193,8 @@ export default function PanelAdmin() {
           )}
         </section>
       </div>
+
+      <SolicitudesResponsable />
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <TarjetaModulo titulo="Catálogo de actividades" descripcion="Todos los talleres con su horario, aula y cupo." ticket="SCRUM-29" to="/catalogo" />

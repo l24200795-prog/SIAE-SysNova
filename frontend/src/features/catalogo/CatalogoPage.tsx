@@ -59,7 +59,7 @@ function TarjetaActividad({ actividad, verEstado }: { actividad: ActividadDTO; v
           {aula.ubicacion && <span className="text-slate-500"> · {aula.ubicacion}</span>}
         </dd>
         <dt className="text-slate-500">Responsable</dt>
-        <dd className="text-texto">{responsable.nombre}</dd>
+        <dd className={responsable ? 'text-texto' : 'italic text-slate-500'}>{responsable?.nombre ?? 'Sin docente asignado'}</dd>
       </dl>
 
       <div className="mt-auto pt-5">
@@ -72,6 +72,10 @@ function TarjetaActividad({ actividad, verEstado }: { actividad: ActividadDTO; v
         <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
           <div className={`h-full rounded-full ${agotado ? 'bg-amber-500' : 'bg-primario'}`} style={{ width: `${porcentaje}%` }} />
         </div>
+        <Link to={`/catalogo/${actividad.id_actividad}`}
+          className="mt-4 inline-flex text-sm font-semibold text-primario hover:text-institucional">
+          Ver detalle y materiales →
+        </Link>
       </div>
     </article>
   );

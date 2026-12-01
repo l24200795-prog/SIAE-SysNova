@@ -74,6 +74,10 @@ function TarjetaInscripcion(props: { inscripcion: MiInscripcionDTO; onBaja: () =
         </div>
       </div>
 
+      <Link to={`/catalogo/${i.id_actividad}`} className="mt-4 inline-flex text-sm font-semibold text-primario hover:text-institucional">
+        Ver materiales →
+      </Link>
+
       {i.estado === 'Activa' && (
         <button
           type="button"

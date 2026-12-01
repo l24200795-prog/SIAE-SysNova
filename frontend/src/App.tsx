@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { RedireccionInicial, RutaProtegida, SoloInvitados } from './auth/RutaProtegida';
 import { SesionProvider } from './auth/SesionContext';
+import ActividadDetallePage from './features/catalogo/ActividadDetallePage';
 import CatalogoPage from './features/catalogo/CatalogoPage';
 import MisInscripcionesPage from './features/inscripciones/MisInscripcionesPage';
 import LoginPage from './features/login/LoginPage';
@@ -32,6 +33,7 @@ export default function App() {
           <Route path="/personal" element={<RutaProtegida roles={['Personal']}><PanelPersonal /></RutaProtegida>} />
 
           <Route path="/catalogo" element={<RutaProtegida roles={['Alumno', 'Docente', 'Personal', 'Administrador']}><CatalogoPage /></RutaProtegida>} />
+          <Route path="/catalogo/:id" element={<RutaProtegida roles={['Alumno', 'Docente', 'Personal', 'Administrador']}><ActividadDetallePage /></RutaProtegida>} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

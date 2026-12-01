@@ -13,6 +13,8 @@ import { errorHandler, notFoundHandler } from './middlewares/error.middleware';
 import { inscripcionesRouter } from './modules/mod001-inscripciones/inscripciones.routes';
 import { actividadesRouter } from './modules/mod002-configuracion/actividades.routes';
 import { parametrosRouter } from './modules/mod002-configuracion/parametros.routes';
+import { solicitudActividadRouter, solicitudesRouter } from './modules/mod002-configuracion/solicitudes.routes';
+import { materialesActividadRouter, materialesRouter } from './modules/mod004-materiales/materiales.routes';
 import { identidadRouter, usuariosRouter } from './modules/mod005-identidad/identidad.routes';
 import type { HealthResponse } from './schemas/api.contracts';
 import { ok } from './types/http.types';
@@ -63,11 +65,15 @@ export const createApp = (): Express => {
   app.use(`${env.API_PREFIX}/usuarios`, usuariosRouter); // MOD-005 · SCRUM-17 (solo Administrador)
   // app.use(`${env.API_PREFIX}/periodos`, periodosRouter);     // MOD-002 · SCRUM-18
   // app.use(`${env.API_PREFIX}/aulas`, aulasRouter);           // MOD-002 · SCRUM-19
+  // /actividades/:id/materiales (MOD-004) va ANTES que el router de actividades.
+  app.use(`${env.API_PREFIX}/actividades`, materialesActividadRouter); // MOD-004 · SCRUM-33
+  app.use(`${env.API_PREFIX}/actividades`, solicitudActividadRouter); // MOD-002 · SCRUM-33 (solicitar taller)
+  app.use(`${env.API_PREFIX}/solicitudes-responsable`, solicitudesRouter); // MOD-002 · SCRUM-33 (aprobación Admin)
   app.use(`${env.API_PREFIX}/actividades`, actividadesRouter); // MOD-002 · SCRUM-29 (catálogo); alta/edición en SCRUM-24
   app.use(`${env.API_PREFIX}/parametros`, parametrosRouter); // MOD-002 · SCRUM-25 (GET /publicos sin sesión)
   app.use(`${env.API_PREFIX}/inscripciones`, inscripcionesRouter); // MOD-001 · SCRUM-31 (mis inscripciones, baja); alta en SCRUM-30
   // app.use(`${env.API_PREFIX}/avance`, evaluadorRouter);      // MOD-003 · SCRUM-34/35
-  // app.use(`${env.API_PREFIX}/materiales`, materialesRouter); // MOD-004 · SCRUM-33
+  app.use(`${env.API_PREFIX}/materiales`, materialesRouter); // MOD-004 · SCRUM-33 (descarga autenticada)
 
   app.use('/api', notFoundHandler);
   app.use(errorHandler);

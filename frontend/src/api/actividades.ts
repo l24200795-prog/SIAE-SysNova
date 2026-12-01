@@ -19,7 +19,8 @@ export interface ActividadDTO {
   lugares_disponibles: number;
   estado: EstadoActividad;
   aula: { id_aula: number; nombre: string; ubicacion: string | null };
-  responsable: { id_usuario: number; nombre: string };
+  /** null = taller sin docente asignado. */
+  responsable: { id_usuario: number; nombre: string } | null;
 }
 
 export interface FiltrosCatalogo {
@@ -36,3 +37,7 @@ export const listarActividades = (filtros: FiltrosCatalogo = {}): Promise<Activi
   if (filtros.id_periodo) params.set('id_periodo', String(filtros.id_periodo));
   return apiGet<ActividadDTO[]>(`/actividades?${params.toString()}`);
 };
+
+/** GET /actividades/:id → detalle (SCR-003). */
+export const obtenerActividad = (id_actividad: number): Promise<ActividadDTO> =>
+  apiGet<ActividadDTO>(`/actividades/${id_actividad}`);

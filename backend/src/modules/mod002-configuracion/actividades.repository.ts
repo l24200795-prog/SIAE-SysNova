@@ -32,8 +32,8 @@ interface ActividadRow extends RowDataPacket {
   id_aula: number;
   aula_nombre: string;
   aula_ubicacion: string | null;
-  id_responsable: number;
-  responsable_nombre: string;
+  id_responsable: number | null; // NULL = taller sin docente
+  responsable_nombre: string | null;
 }
 
 const SELECT_ACTIVIDAD = `
@@ -45,7 +45,7 @@ const SELECT_ACTIVIDAD = `
            WHERE i.id_actividad = a.id_actividad AND i.estado = 'Activa') AS inscritos
   FROM ACTIVIDAD a
   JOIN AULA au ON au.id_aula = a.id_aula
-  JOIN USUARIO u ON u.id_usuario = a.id_responsable`;
+  LEFT JOIN USUARIO u ON u.id_usuario = a.id_responsable`;
 
 const aActividadDTO = (r: ActividadRow): ActividadDTO => ({
   id_actividad: r.id_actividad,
@@ -59,7 +59,10 @@ const aActividadDTO = (r: ActividadRow): ActividadDTO => ({
   lugares_disponibles: Math.max(0, r.cupo_maximo - Number(r.inscritos)),
   estado: r.estado,
   aula: { id_aula: r.id_aula, nombre: r.aula_nombre, ubicacion: r.aula_ubicacion },
-  responsable: { id_usuario: r.id_responsable, nombre: r.responsable_nombre },
+  responsable:
+    r.id_responsable !== null && r.responsable_nombre !== null
+      ? { id_usuario: r.id_responsable, nombre: r.responsable_nombre }
+      : null,
 });
 
 /** Lista paginada del catálogo con filtros opcionales. */
