@@ -3,10 +3,11 @@
  * validar con buildLoginSchema y es la autoridad final.
  *
  * "Usuario" = la parte del correo institucional antes de la @. Así se puede
- * escribir "admin.siae" o "l24200824" en lugar del correo completo; aquí se
+ * escribir "admin.siae" o "l24200824" en lugar del correo completo. El alumno
+ * también puede escribir solo su número de control ("24200824"); aquí se
  * completa con el dominio y al backend siempre le llega el correo.
  */
-import { DOMINIO_INSTITUCIONAL } from '../registro/validarRegistro';
+import { DOMINIO_INSTITUCIONAL, MATRICULA_LONGITUD } from '../registro/validarRegistro';
 
 export interface LoginForm {
   identificador: string;
@@ -19,10 +20,20 @@ export type ErroresLogin = Partial<Record<CampoLogin, string>>;
 const FORMATO_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FORMATO_USUARIO = /^[^\s@]+$/;
 
-/** Convierte "admin.siae" → "admin.siae@pachuca.tecnm.mx". Un correo completo se deja igual. */
+/** Número de control del Alumno: exactamente MATRICULA_LONGITUD dígitos. */
+const FORMATO_NUMERO_CONTROL = new RegExp(`^\\d{${MATRICULA_LONGITUD}}$`);
+
+/**
+ * Convierte el identificador en el correo que espera el backend:
+ *   "24200824"   → "l24200824@pachuca.tecnm.mx" (número de control: el correo del alumno es "l" + número)
+ *   "admin.siae" → "admin.siae@pachuca.tecnm.mx"
+ * Un correo completo se deja igual.
+ */
 export const aCorreo = (identificador: string): string => {
   const v = identificador.trim().toLowerCase();
-  return v.includes('@') ? v : `${v}@${DOMINIO_INSTITUCIONAL}`;
+  if (v.includes('@')) return v;
+  const usuario = FORMATO_NUMERO_CONTROL.test(v) ? `l${v}` : v;
+  return `${usuario}@${DOMINIO_INSTITUCIONAL}`;
 };
 
 export function validarCampoLogin(campo: CampoLogin, form: LoginForm): string | undefined {

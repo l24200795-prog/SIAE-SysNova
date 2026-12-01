@@ -3,7 +3,7 @@
  * del usuario, su rol y el botón para cerrar sesión.
  */
 import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { Rol } from '../../api/auth';
 import { useSesion } from '../../auth/SesionContext';
 import { Logo, Spinner } from '../../components/formulario';
@@ -50,7 +50,9 @@ export default function PanelLayout(props: { titulo: string; descripcion: string
             <div className="flex items-center gap-3">
               <div className="hidden min-w-0 text-right md:block">
                 <p className="truncate text-sm font-medium text-texto">{usuario.nombre}</p>
-                <p className="truncate text-xs text-slate-500">{usuario.correo}</p>
+                <p className="truncate text-xs text-slate-500">
+                  {usuario.rol === 'Alumno' && usuario.matricula ? usuario.matricula : usuario.correo}
+                </p>
               </div>
               <InsigniaRol rol={usuario.rol} />
               <button
@@ -78,18 +80,37 @@ export default function PanelLayout(props: { titulo: string; descripcion: string
   );
 }
 
-/** Tarjeta de un módulo que todavía no está construido. */
-export function TarjetaModulo({ titulo, descripcion, ticket }: { titulo: string; descripcion: string; ticket: string }) {
-  return (
-    <article className="group rounded-2xl border border-slate-200/80 bg-superficie p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primario/30 hover:shadow-md">
+/**
+ * Tarjeta de un módulo del panel. Con `to` es un enlace al módulo ya construido;
+ * sin `to` se muestra como "Próximamente".
+ */
+export function TarjetaModulo(props: { titulo: string; descripcion: string; ticket: string; to?: string }) {
+  const { titulo, descripcion, ticket, to } = props;
+  const clase =
+    'group block rounded-2xl border border-slate-200/80 bg-superficie p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primario/30 hover:shadow-md';
+  const contenido = (
+    <>
       <div className="flex items-start justify-between gap-3">
         <h2 className="font-semibold text-texto transition group-hover:text-primario">{titulo}</h2>
-        <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
-          Próximamente
-        </span>
+        {to ? (
+          <span className="shrink-0 rounded-full bg-primario/10 px-2 py-0.5 text-[11px] font-semibold text-primario">
+            Abrir →
+          </span>
+        ) : (
+          <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+            Próximamente
+          </span>
+        )}
       </div>
       <p className="mt-2 text-sm text-slate-600">{descripcion}</p>
       <p className="mt-4 text-xs text-slate-400">{ticket}</p>
-    </article>
+    </>
+  );
+  return to ? (
+    <Link to={to} className={`${clase} focus:outline-none focus-visible:ring-4 focus-visible:ring-primario/20`}>
+      {contenido}
+    </Link>
+  ) : (
+    <article className={clase}>{contenido}</article>
   );
 }

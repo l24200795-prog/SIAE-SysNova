@@ -488,6 +488,17 @@ export const parametroDtoSchema = z.object({
 });
 export type ParametroDTO = z.infer<typeof parametroDtoSchema>;
 
+/**
+ * GET /api/v1/parametros/publicos (público, sin sesión) · SCRUM-25.
+ * Solo los parámetros que React necesita para validar en pantalla; nunca
+ * folios ni datos de firma. PROPUESTA: pendiente de aprobación del líder técnico.
+ */
+export const parametrosPublicosDtoSchema = z.object({
+  asistencia_minima: z.number(),
+  tamano_maximo_mb: z.number(),
+});
+export type ParametrosPublicosDTO = z.infer<typeof parametrosPublicosDtoSchema>;
+
 /* ============================================================================
  * 5. MOD-001 · INSCRIPCIONES  (SCRUM-30, SCRUM-31)
  * ========================================================================== */
@@ -780,6 +791,7 @@ export const API_ROUTES = [
   { method: 'POST', path: '/api/v1/actividades', modulo: 'MOD-002', ticket: 'SCRUM-24', roles: STAFF, body: 'crearActividadSchema', descripcion: 'Alta de taller (Borrador)' },
   { method: 'PATCH', path: '/api/v1/actividades/:id', modulo: 'MOD-002', ticket: 'SCRUM-24', roles: STAFF, body: 'actualizarActividadSchema', descripcion: 'Edita taller' },
   { method: 'PATCH', path: '/api/v1/actividades/:id/estado', modulo: 'MOD-002', ticket: 'SCRUM-24', roles: STAFF, body: 'cambiarEstadoActividadSchema', descripcion: "Cambia estado; 'Inactiva' = baja lógica" },
+  { method: 'GET', path: '/api/v1/parametros/publicos', modulo: 'MOD-002', ticket: 'SCRUM-25', roles: 'public', descripcion: 'Asistencia mínima y tamaño máximo de archivo para validar en React (PROPUESTA)' },
   { method: 'GET', path: '/api/v1/parametros', modulo: 'MOD-002', ticket: 'SCRUM-25', roles: ['Administrador'], descripcion: 'Lista PARAMETRO_SISTEMA' },
   { method: 'PATCH', path: '/api/v1/parametros/:clave', modulo: 'MOD-002', ticket: 'SCRUM-25', roles: ['Administrador'], body: 'actualizarParametroSchema', descripcion: 'Actualiza un parámetro global' },
 

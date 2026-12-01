@@ -48,6 +48,106 @@ CREATE TABLE IF NOT EXISTS USUARIO (
   )
 ) ENGINE = InnoDB;
 
+-- =============================================================================
+-- MOD-002 · Catálogo de actividades (SCRUM-24 / SCRUM-29 · SCR-002)
+-- PROPUESTA: columnas alineadas con periodoDtoSchema, aulaDtoSchema,
+-- actividadBase/actividadDtoSchema e inscripcionDtoSchema del contrato.
+-- Debe revisarla el responsable de BD antes de fusionar a main.
+-- =============================================================================
+
+-- PERIODO (Tabla 32): solo puede haber uno 'Activo' a la vez (RN-001, se valida en servicio).
+CREATE TABLE IF NOT EXISTS PERIODO (
+  id_periodo        INT          NOT NULL AUTO_INCREMENT,
+  nombre            VARCHAR(100) NOT NULL,
+  fecha_hora_inicio DATETIME     NOT NULL,
+  fecha_hora_fin    DATETIME     NOT NULL,
+  estado            ENUM('Programado', 'Activo', 'Cerrado') NOT NULL DEFAULT 'Programado',
+
+  CONSTRAINT PK_periodo PRIMARY KEY (id_periodo),
+  CONSTRAINT CK_periodo_fechas CHECK (fecha_hora_fin > fecha_hora_inicio)
+) ENGINE = InnoDB;
+
+-- AULA (Tabla 33)
+CREATE TABLE IF NOT EXISTS AULA (
+  id_aula    INT          NOT NULL AUTO_INCREMENT,
+  nombre     VARCHAR(100) NOT NULL,
+  ubicacion  VARCHAR(150) NULL,
+  capacidad  INT          NOT NULL,
+
+  CONSTRAINT PK_aula PRIMARY KEY (id_aula),
+  CONSTRAINT UK_aula_nombre UNIQUE (nombre),
+  CONSTRAINT CK_aula_capacidad CHECK (capacidad > 0)
+) ENGINE = InnoDB;
+
+-- ACTIVIDAD / TALLER (Tabla 34). 'Inactiva' = baja lógica (RN-007).
+CREATE TABLE IF NOT EXISTS ACTIVIDAD (
+  id_actividad   INT          NOT NULL AUTO_INCREMENT,
+  id_periodo     INT          NOT NULL,
+  id_aula        INT          NOT NULL,
+  id_responsable INT          NOT NULL,
+  nombre         VARCHAR(100) NOT NULL,
+  descripcion    VARCHAR(500) NULL,
+  dias           VARCHAR(60)  NOT NULL, -- p. ej. "Lunes, Miércoles"
+  hora_inicio    TIME         NOT NULL,
+  hora_fin       TIME         NOT NULL,
+  cupo_maximo    INT          NOT NULL,
+  estado         ENUM('Borrador', 'Activa', 'Llena', 'Cerrada', 'Inactiva') NOT NULL DEFAULT 'Borrador',
+
+  CONSTRAINT PK_actividad PRIMARY KEY (id_actividad),
+  CONSTRAINT FK_actividad_periodo FOREIGN KEY (id_periodo) REFERENCES PERIODO (id_periodo),
+  CONSTRAINT FK_actividad_aula FOREIGN KEY (id_aula) REFERENCES AULA (id_aula),
+  CONSTRAINT FK_actividad_responsable FOREIGN KEY (id_responsable) REFERENCES USUARIO (id_usuario),
+  CONSTRAINT CK_actividad_horas CHECK (hora_fin > hora_inicio),
+  CONSTRAINT CK_actividad_cupo CHECK (cupo_maximo > 0),
+  INDEX IX_actividad_periodo_estado (id_periodo, estado)
+) ENGINE = InnoDB;
+
+-- INSCRIPCION (Tabla 35). Se crea aquí porque el catálogo calcula
+-- lugares_disponibles = cupo_maximo - inscripciones 'Activa'.
+CREATE TABLE IF NOT EXISTS INSCRIPCION (
+  id_inscripcion    INT      NOT NULL AUTO_INCREMENT,
+  id_alumno         INT      NOT NULL,
+  id_actividad      INT      NOT NULL,
+  fecha_registro    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  estado            ENUM('Activa', 'Cancelada', 'Evaluada') NOT NULL DEFAULT 'Activa',
+  fecha_cancelacion DATETIME NULL,
+
+  CONSTRAINT PK_inscripcion PRIMARY KEY (id_inscripcion),
+  CONSTRAINT FK_inscripcion_alumno FOREIGN KEY (id_alumno) REFERENCES USUARIO (id_usuario),
+  CONSTRAINT FK_inscripcion_actividad FOREIGN KEY (id_actividad) REFERENCES ACTIVIDAD (id_actividad),
+  INDEX IX_inscripcion_actividad_estado (id_actividad, estado)
+) ENGINE = InnoDB;
+
+-- =============================================================================
+-- MOD-002 · Parámetros operativos globales (SCRUM-25 · RIES-DIS-003)
+-- PROPUESTA: columnas alineadas con parametroDtoSchema del contrato
+-- (clave, valor, descripcion). Debe revisarla el responsable de BD.
+-- =============================================================================
+
+-- PARAMETRO_SISTEMA (Tabla 38): un registro por parámetro; el valor se guarda
+-- como texto y el servicio valida su formato según la clave.
+CREATE TABLE IF NOT EXISTS PARAMETRO_SISTEMA (
+  clave        VARCHAR(50)  NOT NULL,
+  valor        VARCHAR(100) NOT NULL,
+  descripcion  VARCHAR(255) NULL,
+
+  CONSTRAINT PK_parametro_sistema PRIMARY KEY (clave)
+) ENGINE = InnoDB;
+
+-- Valores iniciales. INSERT IGNORE: volver a ejecutar este archivo NO pisa lo
+-- que el Administrador ya configuró.
+--  - folio_consecutivo    = número que llevará la PRÓXIMA constancia.
+--  - folio_ultimo_emitido = último número ya usado; solo lo actualiza la emisión
+--    de constancias (SCRUM-37) dentro de su transacción. No se edita por la API.
+INSERT IGNORE INTO PARAMETRO_SISTEMA (clave, valor, descripcion) VALUES
+  ('asistencia_minima',    '80',        'Porcentaje mínimo de asistencia para acreditar (0-100)'),
+  ('tamano_maximo_mb',     '5',         'Tamaño máximo por archivo subido, en MB'),
+  ('folio_prefijo',        'SIAE-2026', 'Prefijo de los folios de constancia'),
+  ('folio_consecutivo',    '1',         'Número consecutivo de la próxima constancia'),
+  ('folio_ultimo_emitido', '0',         'Último número de folio emitido (solo lectura)'),
+  ('firma_nombre',         'Por definir', 'Nombre de quien firma las constancias'),
+  ('firma_cargo',          'Jefatura del Departamento de Actividades Extraescolares', 'Cargo de quien firma las constancias');
+
 -- -----------------------------------------------------------------------------
 -- Usuario de aplicación con privilegios mínimos (ajusta la contraseña y cópiala
 -- a DB_PASSWORD en backend/.env — nunca la subas al repositorio).

@@ -119,7 +119,7 @@ export default function LoginPage() {
           id="identificador"
           etiqueta="Correo institucional o usuario"
           error={errores.identificador}
-          ayuda={`Ej. l24200824@${DOMINIO_INSTITUCIONAL} o solo l24200824`}
+          ayuda={`Ej. l24200824@${DOMINIO_INSTITUCIONAL} o solo tu número de control: 24200824`}
         >
           <input
             id="identificador"
