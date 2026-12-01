@@ -52,18 +52,5 @@ export const actualizarValor = async (conn: PoolConnection, clave: string, valor
   await conn.execute('UPDATE PARAMETRO_SISTEMA SET valor = ? WHERE clave = ?', [valor, clave]);
 };
 
-/** Ejecuta `trabajo` en una transacción: COMMIT si termina bien, ROLLBACK si lanza. */
-export const enTransaccion = async <T>(trabajo: (conn: PoolConnection) => Promise<T>): Promise<T> => {
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
-    const resultado = await trabajo(conn);
-    await conn.commit();
-    return resultado;
-  } catch (err) {
-    await conn.rollback();
-    throw err;
-  } finally {
-    conn.release();
-  }
-};
+/** Vive en config/db.ts (lo comparten varios módulos); se reexporta para el servicio. */
+export { enTransaccion } from '../../config/db';

@@ -9,7 +9,7 @@
  *    nunca concatenar valores en el SQL (previene inyección SQL).
  *  - Las credenciales salen de env.ts (backend/.env), nunca del código.
  */
-import mysql, { type Pool } from 'mysql2/promise';
+import mysql, { type Pool, type PoolConnection } from 'mysql2/promise';
 import { env } from './env';
 
 export const pool: Pool = mysql.createPool({
@@ -22,6 +22,25 @@ export const pool: Pool = mysql.createPool({
   waitForConnections: true,
   charset: 'utf8mb4',
 });
+
+/**
+ * Ejecuta `trabajo` en una transacción con una conexión dedicada del pool:
+ * COMMIT si termina bien, ROLLBACK si lanza (y el error se propaga).
+ */
+export const enTransaccion = async <T>(trabajo: (conn: PoolConnection) => Promise<T>): Promise<T> => {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const resultado = await trabajo(conn);
+    await conn.commit();
+    return resultado;
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+};
 
 /** Cierra el pool en el apagado ordenado del servidor (server.ts). */
 export const closePool = (): Promise<void> => pool.end();

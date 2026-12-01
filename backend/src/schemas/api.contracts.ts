@@ -549,6 +549,22 @@ export const inscripcionDtoSchema = z.object({
 });
 export type InscripcionDTO = z.infer<typeof inscripcionDtoSchema>;
 
+/**
+ * Elemento de GET /api/v1/inscripciones/me (SCR-005 · SCRUM-31): InscripcionDTO
+ * + lo que muestra la pantalla (aula, horario, avance y estado del periodo).
+ * PROPUESTA: pendiente de aprobación del líder técnico.
+ */
+export const miInscripcionDtoSchema = inscripcionDtoSchema.extend({
+  periodo_estado: estadoPeriodoSchema,
+  aula_nombre: z.string(),
+  dias: z.string(),
+  hora_inicio: z.string(),
+  hora_fin: z.string(),
+  porcentaje_asistencia: z.number(),
+  estatus_credito: estatusCreditoSchema,
+});
+export type MiInscripcionDTO = z.infer<typeof miInscripcionDtoSchema>;
+
 /** GET /api/v1/actividades/:id/inscritos (Docente/promotor responsable RN-008, Personal, Admin) */
 export const inscritoGrupoDtoSchema = z.object({
   id_inscripcion: z.number().int(),

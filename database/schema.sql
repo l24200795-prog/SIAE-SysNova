@@ -118,6 +118,23 @@ CREATE TABLE IF NOT EXISTS INSCRIPCION (
   INDEX IX_inscripcion_actividad_estado (id_actividad, estado)
 ) ENGINE = InnoDB;
 
+-- AVANCE_ACADEMICO (Tabla 36): 1:1 con INSCRIPCION (se crea junto con la
+-- inscripción, SCRUM-30). Columnas de avanceDtoSchema del contrato.
+-- PROPUESTA (SCRUM-31): debe revisarla el responsable de BD.
+--  - porcentaje_asistencia/evidencia_cumplida: los captura el docente (SCRUM-34).
+--  - estatus_credito/fecha_evaluacion: solo los cambia la evaluación oficial (SCRUM-35, RN-003).
+CREATE TABLE IF NOT EXISTS AVANCE_ACADEMICO (
+  id_inscripcion        INT          NOT NULL,
+  porcentaje_asistencia DECIMAL(5,2) NOT NULL DEFAULT 0,
+  evidencia_cumplida    BOOLEAN      NOT NULL DEFAULT FALSE,
+  estatus_credito       ENUM('Pendiente', 'Acreditado', 'No acreditado') NOT NULL DEFAULT 'Pendiente',
+  fecha_evaluacion      DATETIME     NULL,
+
+  CONSTRAINT PK_avance_academico PRIMARY KEY (id_inscripcion),
+  CONSTRAINT FK_avance_inscripcion FOREIGN KEY (id_inscripcion) REFERENCES INSCRIPCION (id_inscripcion),
+  CONSTRAINT CK_avance_asistencia CHECK (porcentaje_asistencia BETWEEN 0 AND 100)
+) ENGINE = InnoDB;
+
 -- =============================================================================
 -- MOD-002 · Parámetros operativos globales (SCRUM-25 · RIES-DIS-003)
 -- PROPUESTA: columnas alineadas con parametroDtoSchema del contrato

@@ -30,7 +30,7 @@ export function PanelAlumno() {
       modulos={[
         { titulo: 'Mis créditos', descripcion: 'Consulta tu avance y créditos complementarios acreditados.', ticket: 'SCRUM-32' },
         { titulo: 'Catálogo de actividades', descripcion: 'Talleres disponibles en el periodo vigente.', ticket: 'SCRUM-29', to: '/catalogo' },
-        { titulo: 'Mis inscripciones', descripcion: 'Inscríbete o date de baja de una actividad.', ticket: 'SCRUM-30 / 31' },
+        { titulo: 'Mis inscripciones', descripcion: 'Consulta tus talleres del periodo o date de baja.', ticket: 'SCRUM-31', to: '/alumno/inscripciones' },
       ]}
     />
   );

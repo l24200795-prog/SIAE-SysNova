@@ -10,6 +10,7 @@ import express, { type Express, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { corsOrigins, env } from './config/env';
 import { errorHandler, notFoundHandler } from './middlewares/error.middleware';
+import { inscripcionesRouter } from './modules/mod001-inscripciones/inscripciones.routes';
 import { actividadesRouter } from './modules/mod002-configuracion/actividades.routes';
 import { parametrosRouter } from './modules/mod002-configuracion/parametros.routes';
 import { identidadRouter, usuariosRouter } from './modules/mod005-identidad/identidad.routes';
@@ -64,7 +65,7 @@ export const createApp = (): Express => {
   // app.use(`${env.API_PREFIX}/aulas`, aulasRouter);           // MOD-002 · SCRUM-19
   app.use(`${env.API_PREFIX}/actividades`, actividadesRouter); // MOD-002 · SCRUM-29 (catálogo); alta/edición en SCRUM-24
   app.use(`${env.API_PREFIX}/parametros`, parametrosRouter); // MOD-002 · SCRUM-25 (GET /publicos sin sesión)
-  // app.use(`${env.API_PREFIX}/inscripciones`, inscripcionesRouter); // MOD-001 · SCRUM-30/31
+  app.use(`${env.API_PREFIX}/inscripciones`, inscripcionesRouter); // MOD-001 · SCRUM-31 (mis inscripciones, baja); alta en SCRUM-30
   // app.use(`${env.API_PREFIX}/avance`, evaluadorRouter);      // MOD-003 · SCRUM-34/35
   // app.use(`${env.API_PREFIX}/materiales`, materialesRouter); // MOD-004 · SCRUM-33
 
