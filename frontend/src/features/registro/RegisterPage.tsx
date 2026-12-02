@@ -8,12 +8,16 @@
  *  4. 201 → mensaje de éxito y se limpia el formulario.
  *     400/409 → se muestran los mensajes del servidor debajo de cada campo.
  *
+ * También la abre el personal con sesión desde Expedientes (SCRUM-27), con el
+ * número de control buscado en location.state.
+ *
  * Diseño: AuthLayout + piezas de components/formulario (compartidas con Login).
  */
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { registrarUsuario } from '../../api/auth';
+import { useSesion } from '../../auth/SesionContext';
 import AuthLayout from '../../components/AuthLayout';
 import {
   AvisoFormulario,
@@ -50,7 +54,9 @@ const ORDEN_CAMPOS: CampoRegistro[] = ['nombre', 'correo', 'matricula', 'rol', '
 const MENSAJE_SOLO_DIGITOS = 'Solo se permiten números: se ignoraron letras, espacios o símbolos.';
 
 export default function RegisterPage() {
-  const [form, setForm] = useState<RegistroForm>(FORM_INICIAL);
+  const { usuario: personal } = useSesion(); // con sesión, aquí solo llega Administrador o Personal
+  const { state } = useLocation() as { state: { matricula?: string } | null };
+  const [form, setForm] = useState<RegistroForm>({ ...FORM_INICIAL, matricula: limpiarMatricula(state?.matricula ?? '') });
   const [errores, setErrores] = useState<ErroresRegistro>({});
   const [tocados, setTocados] = useState<Partial<Record<CampoRegistro, boolean>>>({});
   const [enviando, setEnviando] = useState(false);
@@ -113,7 +119,9 @@ export default function RegisterPage() {
       });
       setAviso({
         tipo: 'exito',
-        texto: `¡Cuenta creada! ${usuario.nombre}, tu cuenta (${usuario.correo}) fue registrada correctamente.`,
+        texto: personal
+          ? `Expediente dado de alta: ${usuario.nombre} (${usuario.matricula}).`
+          : `¡Cuenta creada! ${usuario.nombre}, tu cuenta (${usuario.correo}) fue registrada correctamente.`,
       });
       setForm(FORM_INICIAL);
       setErrores({});
@@ -137,13 +145,20 @@ export default function RegisterPage() {
   };
 
   return (
-    <AuthLayout titulo="Crear cuenta" subtitulo="Regístrate con tu correo institucional y tu número de control.">
+    <AuthLayout
+      titulo={personal ? 'Dar de alta expediente' : 'Crear cuenta'}
+      subtitulo={
+        personal
+          ? 'Registra al alumno con su correo institucional y su número de control.'
+          : 'Regístrate con tu correo institucional y tu número de control.'
+      }
+    >
       <AvisoFormulario aviso={aviso}>
         {aviso?.tipo === 'exito' && (
           <>
             {' '}
-            <Link to="/login" className="font-semibold underline underline-offset-2 hover:no-underline">
-              Inicia sesión
+            <Link to={personal ? '/expedientes' : '/login'} className="font-semibold underline underline-offset-2 hover:no-underline">
+              {personal ? 'Volver a Expedientes' : 'Inicia sesión'}
             </Link>
           </>
         )}
@@ -279,12 +294,12 @@ export default function RegisterPage() {
             {enviando ? 'Registrando…' : 'Crear cuenta'}
           </button>
           <p className="mt-5 text-center text-sm text-slate-600">
-            ¿Ya tienes cuenta?{' '}
+            {personal ? '' : '¿Ya tienes cuenta? '}
             <Link
-              to="/login"
+              to={personal ? '/expedientes' : '/login'}
               className="font-semibold text-primario underline-offset-4 transition hover:text-institucional hover:underline"
             >
-              Inicia sesión
+              {personal ? '← Volver a Expedientes' : 'Inicia sesión'}
             </Link>
           </p>
         </div>

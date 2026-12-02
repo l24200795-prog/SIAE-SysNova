@@ -3,6 +3,7 @@ import { RedireccionInicial, RutaProtegida, SoloInvitados } from './auth/RutaPro
 import { SesionProvider } from './auth/SesionContext';
 import ActividadDetallePage from './features/catalogo/ActividadDetallePage';
 import CatalogoPage from './features/catalogo/CatalogoPage';
+import ExpedientesPage from './features/expedientes/ExpedientesPage';
 import MisInscripcionesPage from './features/inscripciones/MisInscripcionesPage';
 import LoginPage from './features/login/LoginPage';
 import RecuperarContrasenaPage from './features/recuperacion/RecuperarContrasenaPage';
@@ -22,7 +23,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<RedireccionInicial />} />
           <Route path="/login" element={<SoloInvitados><LoginPage /></SoloInvitados>} />
-          <Route path="/registro" element={<SoloInvitados><RegisterPage /></SoloInvitados>} />
+          {/* El personal también da de alta expedientes desde la ventanilla (SCRUM-27). */}
+          <Route path="/registro" element={<SoloInvitados excepto={['Administrador', 'Personal']}><RegisterPage /></SoloInvitados>} />
           <Route path="/recuperar-contrasena" element={<SoloInvitados><RecuperarContrasenaPage /></SoloInvitados>} />
 
           <Route path="/admin" element={<RutaProtegida roles={['Administrador']}><PanelAdmin /></RutaProtegida>} />
@@ -31,6 +33,7 @@ export default function App() {
           <Route path="/alumno/inscripciones" element={<RutaProtegida roles={['Alumno']}><MisInscripcionesPage /></RutaProtegida>} />
           <Route path="/docente"element={<RutaProtegida roles={['Docente']}><PanelDocente /></RutaProtegida>} />
           <Route path="/personal" element={<RutaProtegida roles={['Personal']}><PanelPersonal /></RutaProtegida>} />
+          <Route path="/expedientes" element={<RutaProtegida roles={['Administrador', 'Personal']}><ExpedientesPage /></RutaProtegida>} />
 
           <Route path="/catalogo" element={<RutaProtegida roles={['Alumno', 'Docente', 'Personal', 'Administrador']}><CatalogoPage /></RutaProtegida>} />
           <Route path="/catalogo/:id" element={<RutaProtegida roles={['Alumno', 'Docente', 'Personal', 'Administrador']}><ActividadDetallePage /></RutaProtegida>} />

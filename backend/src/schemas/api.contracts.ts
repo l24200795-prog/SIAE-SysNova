@@ -688,6 +688,25 @@ export const expedienteDtoSchema = z.object({
 });
 export type ExpedienteDTO = z.infer<typeof expedienteDtoSchema>;
 
+/**
+ * Respuesta de GET /expedientes/:matricula (SCRUM-27 · PROPUESTA): expediente
+ * con los estados que muestra la ventanilla. creditos_requeridos y liberado se
+ * agregan con SCRUM-36, cuando PARAMETRO_SISTEMA tenga ese límite.
+ */
+export const expedienteVentanillaDtoSchema = expedienteDtoSchema
+  .omit({ creditos_requeridos: true, liberado: true })
+  .extend({
+    alumno: expedienteDtoSchema.shape.alumno.extend({ activo: z.boolean() }),
+    historial: z.array(
+      historialItemDtoSchema.extend({
+        periodo_estado: estadoPeriodoSchema,
+        actividad_estado: estadoActividadSchema,
+        fecha_registro: z.string(),
+      }),
+    ),
+  });
+export type ExpedienteVentanillaDTO = z.infer<typeof expedienteVentanillaDtoSchema>;
+
 /* ---- 6.1 CONSTANCIAS (SCRUM-37, SCRUM-38 · RN-005) ----------------------- */
 
 /**
@@ -858,7 +877,7 @@ export const API_ROUTES = [
   { method: 'POST', path: '/api/v1/evaluador/constancias/:id_alumno', modulo: 'MOD-003', ticket: 'SCRUM-37', roles: STAFF, body: 'generarConstanciaBodySchema', descripcion: 'Genera constancia PDF con folio consecutivo y QR (RN-005)' },
   { method: 'GET', path: '/api/v1/public/constancias/verificar/:folio', modulo: 'MOD-003', ticket: 'SCRUM-38', roles: 'public', descripcion: 'Verificación pública del QR; requiere ?h=<hash>' },
   { method: 'GET', path: '/api/v1/expedientes/me', modulo: 'MOD-003', ticket: 'SCRUM-32', roles: ['Alumno'], descripcion: 'Autoconsulta de créditos (anti-IDOR)' },
-  { method: 'GET', path: '/api/v1/expedientes/:matricula', modulo: 'MOD-003', ticket: 'SCRUM-27', roles: STAFF, descripcion: 'Búsqueda en ventanilla (< 7.0 s)' },
+  { method: 'GET', path: '/api/v1/expedientes/:matricula', modulo: 'MOD-003', ticket: 'SCRUM-27', roles: STAFF, descripcion: 'Búsqueda en ventanilla (< 7.0 s); 404 si no existe' },
 
   // MOD-004 Materiales
   { method: 'GET', path: '/api/v1/actividades/:id/materiales', modulo: 'MOD-004', ticket: 'SCRUM-33', roles: 'authenticated', propiedad: true, descripcion: 'Materiales del taller (inscritos, responsable o staff)' },
