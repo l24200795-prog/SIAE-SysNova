@@ -1,13 +1,20 @@
 /**
- * MOD-002 · Configuración — Acceso a datos de ACTIVIDAD (catálogo SCR-002).
+ * MOD-002 · Configuración — Acceso a datos de ACTIVIDAD (catálogo SCR-002 y gestión SCR-006).
  *
  * Solo SQL parametrizado (mysql2). lugares_disponibles se calcula aquí como
  * cupo_maximo - inscripciones 'Activa'; es informativo, la inscripción real
  * vuelve a validar el cupo dentro de su transacción (RN-002).
  */
-import type { RowDataPacket } from 'mysql2/promise';
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { pool } from '../../config/db';
-import type { ActividadDTO, EstadoActividad } from '../../schemas/api.contracts';
+import type {
+  ActividadDTO,
+  ActualizarActividadRequest,
+  CrearActividadRequest,
+  EstadoActividad,
+  EstadoPeriodo,
+  OpcionesActividadDTO,
+} from '../../schemas/api.contracts';
 
 export interface FiltrosActividades {
   page: number;
@@ -104,4 +111,114 @@ export const buscarActividadPorId = async (id_actividad: number): Promise<Activi
     id_actividad,
   ]);
   return rows[0] ? aActividadDTO(rows[0]) : null;
+};
+
+/* ---- Gestión de talleres (SCR-006 · SCRUM-24) ----------------------------- */
+
+/** Quién puede ser responsable de un taller: docente o personal con cuenta activa. */
+const ES_RESPONSABLE_VALIDO = "rol IN ('Docente', 'Personal') AND activo = TRUE";
+
+export const listarOpciones = async (): Promise<OpcionesActividadDTO> => {
+  const [periodos] = await pool.execute<RowDataPacket[]>(
+    'SELECT id_periodo, nombre, estado FROM PERIODO ORDER BY fecha_hora_inicio DESC',
+  );
+  const [aulas] = await pool.execute<RowDataPacket[]>(
+    'SELECT id_aula, nombre, ubicacion, capacidad FROM AULA ORDER BY nombre',
+  );
+  const [responsables] = await pool.execute<RowDataPacket[]>(
+    `SELECT id_usuario, nombre, rol FROM USUARIO WHERE ${ES_RESPONSABLE_VALIDO} ORDER BY nombre`,
+  );
+  return {
+    periodos: periodos as OpcionesActividadDTO['periodos'],
+    aulas: aulas as OpcionesActividadDTO['aulas'],
+    responsables: responsables as OpcionesActividadDTO['responsables'],
+  };
+};
+
+export const estadoPeriodo = async (conn: PoolConnection, id_periodo: number): Promise<EstadoPeriodo | null> => {
+  const [rows] = await conn.execute<(RowDataPacket & { estado: EstadoPeriodo })[]>(
+    'SELECT estado FROM PERIODO WHERE id_periodo = ?',
+    [id_periodo],
+  );
+  return rows[0]?.estado ?? null;
+};
+
+export const existeAula = async (conn: PoolConnection, id_aula: number): Promise<boolean> => {
+  const [rows] = await conn.execute<RowDataPacket[]>('SELECT 1 FROM AULA WHERE id_aula = ?', [id_aula]);
+  return rows.length > 0;
+};
+
+export const responsableValido = async (conn: PoolConnection, id_usuario: number): Promise<boolean> => {
+  const [rows] = await conn.execute<RowDataPacket[]>(
+    `SELECT 1 FROM USUARIO WHERE id_usuario = ? AND ${ES_RESPONSABLE_VALIDO}`,
+    [id_usuario],
+  );
+  return rows.length > 0;
+};
+
+export const insertarActividad = async (conn: PoolConnection, d: CrearActividadRequest): Promise<number> => {
+  const [res] = await conn.execute<ResultSetHeader>(
+    `INSERT INTO ACTIVIDAD
+       (id_periodo, id_aula, id_responsable, nombre, descripcion, dias, hora_inicio, hora_fin, cupo_maximo, estado)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [d.id_periodo, d.id_aula, d.id_responsable, d.nombre, d.descripcion ?? null, d.dias, d.hora_inicio, d.hora_fin, d.cupo_maximo, d.estado],
+  );
+  return res.insertId;
+};
+
+export interface TallerBloqueado {
+  id_periodo: number;
+  periodo_estado: EstadoPeriodo;
+  hora_inicio: string;
+  hora_fin: string;
+  cupo_maximo: number;
+  estado: EstadoActividad;
+}
+
+/** Mismo bloqueo (ACTIVIDAD + PERIODO) que la inscripción: debe ser la PRIMERA consulta de la transacción. */
+export const bloquearTaller = async (conn: PoolConnection, id_actividad: number): Promise<TallerBloqueado | null> => {
+  const [rows] = await conn.execute<(RowDataPacket & TallerBloqueado)[]>(
+    `SELECT a.id_periodo, p.estado AS periodo_estado, a.hora_inicio, a.hora_fin, a.cupo_maximo, a.estado
+       FROM ACTIVIDAD a JOIN PERIODO p ON p.id_periodo = a.id_periodo
+      WHERE a.id_actividad = ? FOR UPDATE`,
+    [id_actividad],
+  );
+  return rows[0] ?? null;
+};
+
+/** ¿Tiene inscripciones de cualquier estado (historial)? */
+export const tieneInscripciones = async (conn: PoolConnection, id_actividad: number): Promise<boolean> => {
+  const [rows] = await conn.execute<RowDataPacket[]>('SELECT 1 FROM INSCRIPCION WHERE id_actividad = ? LIMIT 1', [
+    id_actividad,
+  ]);
+  return rows.length > 0;
+};
+
+/** Columnas editables (lista fija: los nombres nunca vienen del cliente). El cupo va aparte (actualizarCupo). */
+const COLUMNAS_EDITABLES = [
+  'id_periodo',
+  'id_aula',
+  'id_responsable',
+  'nombre',
+  'descripcion',
+  'dias',
+  'hora_inicio',
+  'hora_fin',
+] as const;
+
+export const actualizarDatos = async (
+  conn: PoolConnection,
+  id_actividad: number,
+  cambios: ActualizarActividadRequest,
+): Promise<void> => {
+  const columnas = COLUMNAS_EDITABLES.filter((c) => cambios[c] !== undefined);
+  if (columnas.length === 0) return;
+  await conn.execute(
+    `UPDATE ACTIVIDAD SET ${columnas.map((c) => `${c} = ?`).join(', ')} WHERE id_actividad = ?`,
+    [...columnas.map((c) => cambios[c] ?? null), id_actividad],
+  );
+};
+
+export const actualizarEstado = async (conn: PoolConnection, id_actividad: number, estado: EstadoActividad): Promise<void> => {
+  await conn.execute('UPDATE ACTIVIDAD SET estado = ? WHERE id_actividad = ?', [estado, id_actividad]);
 };

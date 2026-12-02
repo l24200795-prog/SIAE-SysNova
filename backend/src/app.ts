@@ -71,7 +71,7 @@ export const createApp = (): Express => {
   app.use(`${env.API_PREFIX}/actividades`, materialesActividadRouter); // MOD-004 · SCRUM-33
   app.use(`${env.API_PREFIX}/actividades`, solicitudActividadRouter); // MOD-002 · SCRUM-33 (solicitar taller)
   app.use(`${env.API_PREFIX}/solicitudes-responsable`, solicitudesRouter); // MOD-002 · SCRUM-33 (aprobación Admin)
-  app.use(`${env.API_PREFIX}/actividades`, actividadesRouter); // MOD-002 · SCRUM-29 (catálogo); alta/edición en SCRUM-24
+  app.use(`${env.API_PREFIX}/actividades`, actividadesRouter); // MOD-002 · SCRUM-29 (catálogo), SCRUM-24 (alta, edición, baja lógica)
   app.use(`${env.API_PREFIX}/parametros`, parametrosRouter); // MOD-002 · SCRUM-25 (GET /publicos sin sesión)
   app.use(`${env.API_PREFIX}/inscripciones`, inscripcionesRouter); // MOD-001 · SCRUM-30 (alta), SCRUM-31 (mis inscripciones, baja)
   // app.use(`${env.API_PREFIX}/avance`, evaluadorRouter);      // MOD-003 · SCRUM-34/35

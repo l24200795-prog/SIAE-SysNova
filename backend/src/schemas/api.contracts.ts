@@ -395,26 +395,46 @@ export type AulaDTO = z.infer<typeof aulaDtoSchema>;
 
 /* ---- 4.3 ACTIVIDAD / TALLER (Tabla 34) ----------------------------------- */
 
+/** Días en que puede impartirse un taller (mismos que el filtro del catálogo). */
+export const DIAS_SEMANA = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'] as const;
+
+/** "Miércoles,Lunes" → "Lunes, Miércoles" (sin repetidos y en orden de la semana). */
+const diasSchema = z
+  .string({ required_error: 'Selecciona al menos un día' })
+  .trim()
+  .min(1, 'Selecciona al menos un día')
+  .max(60)
+  .transform((v) => v.split(',').map((d) => d.trim()))
+  .refine((dias) => dias.every((d) => (DIAS_SEMANA as readonly string[]).includes(d)), {
+    message: `Días inválidos. Usa: ${DIAS_SEMANA.join(', ')}`,
+  })
+  .transform((dias) => DIAS_SEMANA.filter((d) => dias.includes(d)).join(', '));
+
 const actividadBase = z.object({
   id_periodo: idSchema,
   id_aula: idSchema,
   id_responsable: idSchema,
   nombre: z.string().trim().min(1, 'El nombre del taller es obligatorio').max(100),
   descripcion: z.string().trim().max(500).nullable().optional(),
-  dias: z.string().trim().min(1, 'Selecciona al menos un día').max(60),
+  dias: diasSchema,
   hora_inicio: horaSchema,
   hora_fin: horaSchema,
   cupo_maximo: z.number().int('Debe ser entero').positive('El cupo debe ser mayor que cero'),
 });
 
 /**
- * POST /api/v1/actividades (Personal / Administrador). Se crea en 'Borrador'.
- * Integridad referencial de periodo/aula/responsable se valida en BD (FK).
+ * POST /api/v1/actividades (Personal / Administrador). Se crea en 'Borrador'
+ * (por defecto) o ya publicada como 'Activa' (SCR-006 · PROPUESTA SCRUM-24).
+ * El servicio valida periodo (no 'Cerrado'), aula y responsable.
  */
-export const crearActividadSchema = actividadBase.strict().refine(
-  (d) => d.hora_fin > d.hora_inicio,
-  { message: 'La hora final debe ser posterior a la hora de inicio', path: ['hora_fin'] },
-);
+export const ESTADOS_ALTA_ACTIVIDAD = ['Borrador', 'Activa'] as const satisfies readonly EstadoActividad[];
+export const crearActividadSchema = actividadBase
+  .extend({ estado: z.enum(ESTADOS_ALTA_ACTIVIDAD).default('Borrador') })
+  .strict()
+  .refine((d) => d.hora_fin > d.hora_inicio, {
+    message: 'La hora final debe ser posterior a la hora de inicio',
+    path: ['hora_fin'],
+  });
 export type CrearActividadRequest = z.infer<typeof crearActividadSchema>;
 
 /**
@@ -468,6 +488,15 @@ export const actividadDtoSchema = z.object({
   responsable: z.object({ id_usuario: z.number().int(), nombre: z.string() }).nullable(),
 });
 export type ActividadDTO = z.infer<typeof actividadDtoSchema>;
+
+/** GET /api/v1/actividades/opciones · listas del formulario SCR-006 (PROPUESTA SCRUM-24). */
+export const opcionesActividadDtoSchema = z.object({
+  periodos: z.array(periodoDtoSchema.pick({ id_periodo: true, nombre: true, estado: true })),
+  aulas: z.array(aulaDtoSchema),
+  /** Docentes y Personal activos. */
+  responsables: z.array(usuarioDtoSchema.pick({ id_usuario: true, nombre: true, rol: true })),
+});
+export type OpcionesActividadDTO = z.infer<typeof opcionesActividadDtoSchema>;
 
 /* ---- 4.3b SOLICITUD_RESPONSABLE (SCRUM-33 · PROPUESTA) --------------------
  * Un Docente solicita ser responsable de un taller SIN docente; solo el
@@ -863,8 +892,9 @@ export const API_ROUTES = [
   { method: 'POST', path: '/api/v1/aulas', modulo: 'MOD-002', ticket: 'SCRUM-19', roles: STAFF, body: 'crearAulaSchema', descripcion: 'Alta de aula' },
   { method: 'PATCH', path: '/api/v1/aulas/:id', modulo: 'MOD-002', ticket: 'SCRUM-19', roles: STAFF, body: 'actualizarAulaSchema', descripcion: 'Edita aula' },
   { method: 'GET', path: '/api/v1/actividades', modulo: 'MOD-002', ticket: 'SCRUM-24', roles: 'authenticated', descripcion: 'Catálogo de talleres (SCR-002); Alumno solo ve Activa/Llena' },
+  { method: 'GET', path: '/api/v1/actividades/opciones', modulo: 'MOD-002', ticket: 'SCRUM-24', roles: STAFF, descripcion: 'Periodos, aulas y responsables para el formulario SCR-006 (PROPUESTA)' },
   { method: 'GET', path: '/api/v1/actividades/:id', modulo: 'MOD-002', ticket: 'SCRUM-24', roles: 'authenticated', descripcion: 'Detalle de taller (SCR-003)' },
-  { method: 'POST', path: '/api/v1/actividades', modulo: 'MOD-002', ticket: 'SCRUM-24', roles: STAFF, body: 'crearActividadSchema', descripcion: 'Alta de taller (Borrador)' },
+  { method: 'POST', path: '/api/v1/actividades', modulo: 'MOD-002', ticket: 'SCRUM-24', roles: STAFF, body: 'crearActividadSchema', descripcion: 'Alta de taller (Borrador o Activa)' },
   { method: 'PATCH', path: '/api/v1/actividades/:id', modulo: 'MOD-002', ticket: 'SCRUM-24', roles: STAFF, body: 'actualizarActividadSchema', descripcion: 'Edita taller' },
   { method: 'PATCH', path: '/api/v1/actividades/:id/estado', modulo: 'MOD-002', ticket: 'SCRUM-24', roles: STAFF, body: 'cambiarEstadoActividadSchema', descripcion: "Cambia estado; 'Inactiva' = baja lógica" },
   { method: 'POST', path: '/api/v1/actividades/:id/solicitud-responsable', modulo: 'MOD-002', ticket: 'SCRUM-33', roles: ['Docente'], body: 'confirmarSolicitudSchema', descripcion: 'Docente solicita un taller sin docente (PROPUESTA)' },
