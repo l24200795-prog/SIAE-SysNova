@@ -22,13 +22,81 @@ import {
   buscarMiInscripcion,
   buscarPeriodoActual,
   contarActivas,
+  insertarInscripcion,
   leerActividadDeInscripcion,
   listarMisInscripciones,
   marcarCancelada,
+  marcarLlena,
   reabrirActividad,
+  tieneInscripcionVigente,
 } from './inscripciones.repository';
 
 export const MENSAJE_PERIODO_CERRADO = 'Las bajas solo se permiten durante el periodo de inscripción';
+export const MENSAJE_INSCRIPCION_CERRADA = 'Las inscripciones solo se permiten durante el periodo de inscripción';
+export const MENSAJE_CUPO_AGOTADO = 'Este taller ya no tiene lugares disponibles';
+
+export interface ResultadoInscripcion {
+  inscripcion: InscripcionDTO;
+  /** Lugares que quedan después de esta inscripción. */
+  lugares_disponibles: number;
+  /** true si con esta inscripción la actividad pasó a 'Llena'. */
+  actividad_llena: boolean;
+}
+
+/**
+ * Alta de inscripción (SCRUM-30 · RIES-DIS-001), en UNA transacción:
+ *   1. SELECT ... FOR UPDATE de la ACTIVIDAD: las inscripciones simultáneas al
+ *      mismo taller esperan su turno, así el cupo nunca se rebasa (RN-002).
+ *   2. Periodo 'Activo' (RN-001) → si no, 409 PERIODO_NO_ACTIVO.
+ *   3. Actividad 'Activa' (no Borrador/Cerrada/Inactiva) → si está 'Llena', 409 CUPO_AGOTADO.
+ *   4. Sin inscripción 'Activa' o 'Evaluada' del mismo alumno → si no, 409 CONFLICT.
+ *   5. Inscritos activos < cupo_maximo → si no, 409 CUPO_AGOTADO.
+ *   6. INSERT INSCRIPCION + AVANCE_ACADEMICO; si se llenó, ACTIVIDAD → 'Llena'.
+ */
+export const inscribirAlumno = (id_alumno: number, id_actividad: number): Promise<ResultadoInscripcion> =>
+  enTransaccion(async (conn) => {
+    const actividad = await bloquearActividad(conn, id_actividad);
+    if (!actividad) throw AppError.notFound('La actividad no existe');
+
+    if (actividad.periodo_estado !== 'Activo') {
+      throw AppError.conflict(MENSAJE_INSCRIPCION_CERRADA, 'PERIODO_NO_ACTIVO');
+    }
+    if (actividad.estado === 'Llena') throw AppError.conflict(MENSAJE_CUPO_AGOTADO, 'CUPO_AGOTADO');
+    if (actividad.estado !== 'Activa') {
+      throw AppError.conflict('Este taller no está abierto a inscripciones');
+    }
+
+    const vigente = await tieneInscripcionVigente(conn, id_alumno, id_actividad);
+    if (vigente === 'Activa') throw AppError.conflict('Ya estás inscrito en este taller');
+    if (vigente === 'Evaluada') throw AppError.conflict('Ya cursaste este taller en este periodo');
+
+    const inscritos = await contarActivas(conn, id_actividad);
+    if (inscritos >= actividad.cupo_maximo) {
+      await marcarLlena(conn, id_actividad); // corrige el estado si quedó desfasado
+      throw AppError.conflict(MENSAJE_CUPO_AGOTADO, 'CUPO_AGOTADO');
+    }
+
+    const id_inscripcion = await insertarInscripcion(conn, id_alumno, id_actividad);
+
+    const lugares_disponibles = actividad.cupo_maximo - (inscritos + 1);
+    const actividad_llena = lugares_disponibles <= 0;
+    if (actividad_llena) await marcarLlena(conn, id_actividad);
+
+    const fila = await buscarMiInscripcion(conn, id_inscripcion);
+    return {
+      inscripcion: {
+        id_inscripcion,
+        id_actividad,
+        actividad_nombre: actividad.nombre,
+        periodo_nombre: fila?.periodo_nombre ?? '',
+        fecha_registro: fila ? fila.fecha_registro.toISOString() : new Date().toISOString(),
+        estado: 'Activa',
+        fecha_cancelacion: null,
+      },
+      lugares_disponibles,
+      actividad_llena,
+    };
+  });
 
 export const consultarMisInscripciones = async (
   id_alumno: number,

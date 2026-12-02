@@ -5,7 +5,18 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { EstadoInscripcion } from '../../schemas/api.contracts';
 import { AppError, ok } from '../../types/http.types';
-import { cancelarInscripcion, consultarMisInscripciones } from './inscripciones.service';
+import { cancelarInscripcion, consultarMisInscripciones, inscribirAlumno } from './inscripciones.service';
+
+/** POST /api/v1/inscripciones ({ id_actividad }) → 201 { inscripcion, lugares_disponibles, actividad_llena }. */
+export const inscribir = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (!req.usuario) throw AppError.unauthenticated();
+    const { id_actividad } = req.body as { id_actividad: number };
+    res.status(201).json(ok(await inscribirAlumno(req.usuario.id_usuario, id_actividad)));
+  } catch (err) {
+    next(err);
+  }
+};
 
 /** GET /api/v1/inscripciones/me → MiInscripcionDTO[] del periodo actual (o ?id_periodo). */
 export const misInscripciones = async (req: Request, res: Response, next: NextFunction): Promise<void> => {

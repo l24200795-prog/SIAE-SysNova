@@ -1,7 +1,7 @@
 -- =============================================================================
 -- SIAE · Inscripciones de ejemplo para "Mis inscripciones" (SOLO desarrollo).
 --
--- Sirve mientras no exista el endpoint de inscripción (SCRUM-30).
+-- Atajo para pruebas: deja inscripciones listas sin usar POST /inscripciones (SCRUM-30).
 -- Requisitos: schema.sql y seed-catalogo.sql ya ejecutados, y al menos dos
 -- alumnos activos.
 --

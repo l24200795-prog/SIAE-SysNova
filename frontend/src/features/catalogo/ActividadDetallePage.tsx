@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEv
 import { Link, useParams } from 'react-router-dom';
 import { obtenerActividad, type ActividadDTO } from '../../api/actividades';
 import { ApiError } from '../../api/client';
+import { inscribirse, listarMisInscripciones } from '../../api/inscripciones';
 import {
   ACCEPT_MATERIALES,
   descargarMaterial,
@@ -124,6 +125,97 @@ function SubirMaterial({ id_actividad, onSubido }: { id_actividad: number; onSub
         {subiendo ? 'Subiendo…' : 'Subir archivo'}
       </button>
     </form>
+  );
+}
+
+/**
+ * Alumno: inscribirse al taller (SCRUM-30) con confirmación en dos pasos.
+ * El servidor decide (periodo activo, cupo, duplicados); aquí solo se
+ * muestra el botón cuando tiene sentido y se traduce la respuesta.
+ */
+function Inscribirse({ actividad, onInscrito }: { actividad: ActividadDTO; onInscrito: () => void }) {
+  const [inscrito, setInscrito] = useState<boolean | null>(null);
+  const [confirmando, setConfirmando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [aviso, setAviso] = useState<Aviso>(null);
+
+  useEffect(() => {
+    listarMisInscripciones()
+      .then((mias) =>
+        setInscrito(mias.some((i) => i.id_actividad === actividad.id_actividad && (i.estado === 'Activa' || i.estado === 'Evaluada'))),
+      )
+      .catch(() => setInscrito(false)); // si falla, el servidor igual rechaza el duplicado
+  }, [actividad.id_actividad]);
+
+  const enviar = async () => {
+    setEnviando(true);
+    setAviso(null);
+    try {
+      const r = await inscribirse(actividad.id_actividad);
+      setInscrito(true);
+      setConfirmando(false);
+      setAviso({
+        tipo: 'exito',
+        texto: `¡Listo! Quedaste inscrito en ${r.inscripcion.actividad_nombre}. ${
+          r.actividad_llena ? 'Ocupaste el último lugar.' : `Quedan ${r.lugares_disponibles} lugares.`
+        }`,
+      });
+      onInscrito();
+    } catch (err) {
+      setConfirmando(false);
+      if (err instanceof ApiError && err.code === 'CONFLICT' && err.message.startsWith('Ya estás inscrito')) setInscrito(true);
+      setAviso({ tipo: 'error', texto: err instanceof ApiError ? err.message : 'No se pudo completar la inscripción. Intenta de nuevo.' });
+      if (err instanceof ApiError && err.code === 'CUPO_AGOTADO') onInscrito(); // refresca los lugares mostrados
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const abierta = actividad.estado === 'Activa' && actividad.lugares_disponibles > 0;
+
+  return (
+    <section className="rounded-2xl border border-slate-200/80 bg-superficie p-5 shadow-sm sm:p-6">
+      <h2 className="text-lg font-semibold text-texto">Inscripción</h2>
+      <p className="mt-1 mb-5 text-sm text-slate-600">
+        {actividad.lugares_disponibles} de {actividad.cupo_maximo} lugares disponibles.
+      </p>
+      <AvisoFormulario aviso={aviso} />
+
+      {inscrito === null ? (
+        <div className="flex justify-center text-primario"><Spinner /></div>
+      ) : inscrito ? (
+        <Link to="/alumno/inscripciones" className="inline-flex text-sm font-semibold text-primario hover:text-institucional">
+          Ya estás inscrito · Ver mis inscripciones →
+        </Link>
+      ) : !abierta ? (
+        <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+          {actividad.estado === 'Llena' || actividad.lugares_disponibles <= 0
+            ? 'Cupo agotado: este taller ya no tiene lugares.'
+            : 'Este taller no está abierto a inscripciones.'}
+        </p>
+      ) : !confirmando ? (
+        <button type="button" onClick={() => setConfirmando(true)} className={CLASE_BOTON_PRIMARIO}>
+          Inscribirme
+        </button>
+      ) : (
+        <div className="rounded-xl border border-primario/25 bg-primario/5 p-4" role="alertdialog" aria-labelledby="inscribir-titulo">
+          <p id="inscribir-titulo" className="text-sm text-texto">
+            Te inscribirás en <strong>{actividad.nombre}</strong> ({actividad.dias}, {hora(actividad.hora_inicio)} – {hora(actividad.hora_fin)}). ¿Continuar?
+          </p>
+          <div className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => setConfirmando(false)} disabled={enviando}
+              className="h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-fondo disabled:opacity-60">
+              Cancelar
+            </button>
+            <button type="button" onClick={() => void enviar()} disabled={enviando}
+              className="flex h-10 items-center justify-center gap-2 rounded-lg bg-primario px-4 text-sm font-semibold text-white transition hover:bg-institucional disabled:opacity-60">
+              {enviando && <Spinner className="h-4 w-4" />}
+              Sí, inscribirme
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -253,6 +345,13 @@ export default function ActividadDetallePage() {
   // Solo talleres SIN docente se pueden solicitar: nadie le quita el taller a otro.
   const puedeSolicitar =
     !!actividad && usuario?.rol === 'Docente' && actividad.responsable === null && actividad.estado !== 'Inactiva';
+  const esAlumno = usuario?.rol === 'Alumno';
+
+  /** Tras inscribirse: lugares actualizados y, ya inscrito, acceso a los materiales. */
+  const alInscribirse = () => {
+    obtenerActividad(id_actividad).then(setActividad).catch(() => undefined);
+    void cargarMateriales();
+  };
 
   const descargar = async (m: MaterialDTO) => {
     setDescargando(m.id_material);
@@ -285,7 +384,7 @@ export default function ActividadDetallePage() {
           {errorActividad ?? 'La actividad no existe.'}
         </p>
       ) : (
-        <div className={`grid gap-6 ${puedeSubir || puedeSolicitar ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}`}>
+        <div className={`grid gap-6 ${puedeSubir || puedeSolicitar || esAlumno ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}`}>
           <div className="space-y-6">
             <section className="rounded-2xl border border-slate-200/80 bg-superficie p-5 shadow-sm sm:p-6">
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -359,6 +458,7 @@ export default function ActividadDetallePage() {
 
           {puedeSubir && <SubirMaterial id_actividad={actividad.id_actividad} onSubido={() => void cargarMateriales()} />}
           {puedeSolicitar && <SolicitarTaller actividad={actividad} />}
+          {esAlumno && <Inscribirse actividad={actividad} onInscrito={alInscribirse} />}
         </div>
       )}
     </PanelLayout>

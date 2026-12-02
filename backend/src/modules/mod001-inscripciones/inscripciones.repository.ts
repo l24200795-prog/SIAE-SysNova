@@ -4,7 +4,7 @@
  * Solo SQL parametrizado (mysql2). Toda consulta de "mis inscripciones" filtra
  * por id_alumno, que el servicio toma del JWT (anti-IDOR, RNF-003).
  */
-import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { pool } from '../../config/db';
 import type { EstadoActividad, EstadoInscripcion, EstadoPeriodo, MiInscripcionDTO } from '../../schemas/api.contracts';
 
@@ -85,7 +85,7 @@ export const listarMisInscripciones = async (f: {
   return rows.map(aDTO);
 };
 
-/* ---- Baja voluntaria (dentro de una transacción) ------------------------- */
+/* ---- Alta y baja (dentro de una transacción) ----------------------------- */
 
 /** Sin bloqueo: solo para saber qué actividad bloquear primero. */
 export const leerActividadDeInscripcion = async (conn: PoolConnection, id_inscripcion: number): Promise<number | null> => {
@@ -137,6 +137,42 @@ export const contarActivas = async (conn: PoolConnection, id_actividad: number):
     [id_actividad],
   );
   return Number(rows[0]?.total ?? 0);
+};
+
+/* ---- Alta de inscripción (dentro de una transacción · SCRUM-30) ---------- */
+
+/**
+ * ¿El alumno ya tiene una inscripción vigente ('Activa') o ya cursada
+ * ('Evaluada') en esta actividad? Una 'Cancelada' no cuenta: puede volver a
+ * inscribirse. Se llama con la ACTIVIDAD ya bloqueada, así que dos peticiones
+ * simultáneas del mismo alumno no pueden pasar las dos.
+ */
+export const tieneInscripcionVigente = async (
+  conn: PoolConnection,
+  id_alumno: number,
+  id_actividad: number,
+): Promise<EstadoInscripcion | null> => {
+  const [rows] = await conn.execute<(RowDataPacket & { estado: EstadoInscripcion })[]>(
+    `SELECT estado FROM INSCRIPCION
+      WHERE id_alumno = ? AND id_actividad = ? AND estado IN ('Activa', 'Evaluada')
+      LIMIT 1`,
+    [id_alumno, id_actividad],
+  );
+  return rows[0]?.estado ?? null;
+};
+
+/** INSERT INSCRIPCION + su AVANCE_ACADEMICO (relación 1:1). Devuelve el id nuevo. */
+export const insertarInscripcion = async (conn: PoolConnection, id_alumno: number, id_actividad: number): Promise<number> => {
+  const [res] = await conn.execute<ResultSetHeader>(
+    'INSERT INTO INSCRIPCION (id_alumno, id_actividad) VALUES (?, ?)',
+    [id_alumno, id_actividad],
+  );
+  await conn.execute('INSERT INTO AVANCE_ACADEMICO (id_inscripcion) VALUES (?)', [res.insertId]);
+  return res.insertId;
+};
+
+export const marcarLlena = async (conn: PoolConnection, id_actividad: number): Promise<void> => {
+  await conn.execute("UPDATE ACTIVIDAD SET estado = 'Llena' WHERE id_actividad = ? AND estado = 'Activa'", [id_actividad]);
 };
 
 export const reabrirActividad = async (conn: PoolConnection, id_actividad: number): Promise<void> => {

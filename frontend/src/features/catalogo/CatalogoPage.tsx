@@ -74,7 +74,7 @@ function TarjetaActividad({ actividad, verEstado }: { actividad: ActividadDTO; v
         </div>
         <Link to={`/catalogo/${actividad.id_actividad}`}
           className="mt-4 inline-flex text-sm font-semibold text-primario hover:text-institucional">
-          Ver detalle y materiales →
+          {verEstado ? 'Ver detalle y materiales →' : 'Ver detalle e inscribirme →'}
         </Link>
       </div>
     </article>
