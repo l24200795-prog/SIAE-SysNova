@@ -28,7 +28,7 @@ Desarrollado por el equipo **SYS NOVA** · Proyecto Jira **SysNova II** (clave `
 | Alejandro García Villegas | Líder técnico / Scrum Master · Backend, seguridad y arquitectura |
 | Alan Daniel Castro Espinoza | Base de datos · Backend · QA |
 | Axel Ortiz Pérez | Frontend React · Tailwind · UI/UX |
-| Alam Noe Nol Atanacio | DevOps · Docker · Backend/Frontend |
+| Alam Noe Nol Atanacio | DevOps · Backend/Frontend |
 
 ---
 
@@ -37,13 +37,10 @@ Desarrollado por el equipo **SYS NOVA** · Proyecto Jira **SysNova II** (clave `
 SIAE es un **monolito modular**: un solo backend desplegable, organizado en módulos desacoplados por dominio (MOD-001 a MOD-005), consumido por una SPA en React mediante una API REST JSON.
 
 ```
-                        Internet (HTTPS :443)
-                                 │
-                    ┌────────────▼────────────┐
-                    │   Nginx (proxy inverso)  │  TLS · estáticos del frontend
-                    └──────┬──────────┬────────┘
-                 /  (SPA)  │          │  /api/*
-             ┌─────────────▼──┐   ┌───▼──────────────────────────────┐
+                            Navegador
+                  ┌─────────────┴─────┐
+           :5173  │                   │  :3000 /api/v1 (cookie JWT, CORS)
+             ┌────▼───────────┐   ┌───▼──────────────────────────────┐
              │ React 18 + Vite│   │ Node.js + Express + TypeScript   │
              │ Tailwind · Zod │   │ ┌──────────────────────────────┐ │
              └────────────────┘   │ │ Middlewares globales          │ │
@@ -56,13 +53,13 @@ SIAE es un **monolito modular**: un solo backend desplegable, organizado en mód
                                   └───┬───────────────────────┬──────┘
                                       │ mysql2 (async/await)  │ Multer
                               ┌───────▼────────┐      ┌───────▼───────┐
-                              │ MySQL 8.0      │      │ Volumen        │
+                              │ MySQL 8.0      │      │ Carpeta        │
                               │ InnoDB · 3FN   │      │ uploads/       │
                               └────────────────┘      └───────────────┘
                                       Nodemailer → SMTP institucional
 ```
 
-Despliegue con **Docker Compose** en tres servicios aislados: `nginx`, `backend` (Node.js) y `mysql`.
+Se ejecuta directamente en Windows: MySQL 8.0 como servicio local, backend y frontend con `npm` (ver [Puesta en marcha](#puesta-en-marcha)).
 
 ### Principios de diseño
 
@@ -86,7 +83,7 @@ Despliegue con **Docker Compose** en tres servicios aislados: `nginx`, `backend`
 | Autorización | Middleware RBAC: Administrador, Personal, Docente, Alumno (+ permiso dinámico de promotor RN-008) |
 | Archivos | Multer (PDF, DOCX, JPG, PNG; tamaño máximo desde `PARAMETRO_SISTEMA`) |
 | Correo | Nodemailer vía SMTP |
-| Infraestructura | Docker Compose + Nginx (HTTPS :443) |
+| Infraestructura | Windows · MySQL 8.0 local · Node.js/npm (sin contenedores) |
 
 ### Paleta institucional (Tailwind)
 
@@ -128,7 +125,6 @@ SIAE-SysNova/
 │           └── mod005-identidad/
 ├── frontend/                       # SPA React 18 + Vite (SCRUM-13)
 ├── database/                       # DDL, seeders y migraciones MySQL 8 (SCRUM-2)
-├── docker/                         # Dockerfiles, docker-compose y Nginx (SCRUM-11)
 ├── uploads/                        # Archivos de Multer (contenido ignorado por Git)
 ├── .env.example
 └── README.md
@@ -222,43 +218,115 @@ router.post('/', requireAuth, requireRole('Alumno'), validate({ body: crearInscr
 
 ## Puesta en marcha
 
-### Requisitos
+Todo corre directamente en Windows, sin Docker: MySQL como servicio de Windows, el backend y el frontend con `npm`.
 
-- Node.js >= 20 y npm
-- MySQL 8.0 (local o en Docker)
-- Docker Desktop (para el entorno contenerizado)
+```
+Navegador ──► http://localhost:5173  (frontend · Vite)
+                    │  fetch con cookie
+                    ▼
+              http://localhost:3000/api/v1  (backend · Express)
+                    │                      │
+                    ▼                      ▼
+          MySQL 8.0 · localhost:3306    carpeta uploads/
+```
 
-### Backend en local
+### 1. Software necesario
 
-```bash
-cp .env.example backend/.env      # edita JWT_SECRET, COOKIE_SECRET y credenciales de BD
+| Programa | Versión | Para qué |
+|---|---|---|
+| [Node.js](https://nodejs.org) (incluye npm) | 20 o superior | Backend y frontend |
+| [MySQL Community Server](https://dev.mysql.com/downloads/installer/) | 8.0 | Base de datos (instálalo como servicio `MySQL80`, puerto 3306) |
+| MySQL Workbench (opcional) | 8.0 | Ver y editar la BD con interfaz gráfica |
+| Git | cualquiera | Clonar el repositorio |
+
+### 2. Iniciar MySQL
+
+El instalador deja MySQL como servicio de Windows que arranca solo. Para comprobarlo o iniciarlo (PowerShell como administrador):
+
+```powershell
+Get-Service MySQL80          # Status debe ser Running
+Start-Service MySQL80        # si está detenido
+```
+
+También puedes usar `services.msc` → **MySQL80** → Iniciar.
+
+### 3. Crear la base de datos (solo la primera vez)
+
+Desde la raíz del repo, en **MySQL Workbench** (File → Open SQL Script → Execute) o en una terminal con `mysql` en el PATH (`C:\Program Files\MySQL\MySQL Server 8.0\bin`):
+
+```powershell
+# Crea la base siae con sus tablas y relaciones
+cmd /c "mysql -u root -p < database\schema.sql"
+```
+
+Crea el usuario que usa el backend (como `root`, en Workbench o en `mysql -u root -p`):
+
+```sql
+CREATE USER IF NOT EXISTS 'siae_app'@'localhost' IDENTIFIED BY 'tu_contraseña';
+GRANT SELECT, INSERT, UPDATE ON siae.* TO 'siae_app'@'localhost';
+```
+
+Datos de ejemplo (opcional, solo desarrollo):
+
+```powershell
+cmd /c "mysql -u root -p --default-character-set=utf8mb4 siae < database\seed-catalogo.sql"
+cmd /c "mysql -u root -p --default-character-set=utf8mb4 siae < database\seed-inscripciones.sql"
+```
+
+> Si ya tienes la base `siae` con datos, **no vuelvas a ejecutar** `schema.sql`; solo apunta el backend a ella.
+
+### 4. Conectar el backend con MySQL
+
+```powershell
+copy .env.example backend\.env
+```
+
+Edita `backend\.env`:
+
+| Variable | Valor |
+|---|---|
+| `DB_HOST` / `DB_PORT` | `localhost` / `3306` |
+| `DB_NAME` | `siae` |
+| `DB_USER` / `DB_PASSWORD` | el usuario creado en el paso 3 |
+| `JWT_SECRET`, `COOKIE_SECRET` | cadenas aleatorias: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `UPLOADS_DIR` | `../uploads` (materiales en la carpeta `uploads\materiales` de la raíz) |
+| `SEED_ADMIN_PASSWORD` | contraseña temporal del administrador inicial |
+
+### 5. Iniciar el backend
+
+```powershell
 cd backend
 npm install
-npm run dev                       # http://localhost:3000/api/health
+npm run seed:admin        # solo la primera vez: crea admin.siae (si ya existe, no hace nada)
+npm run dev               # http://localhost:3000
 ```
 
 | Script | Descripción |
 |---|---|
 | `npm run dev` | Servidor con recarga (tsx watch) |
 | `npm run build` | Compila TypeScript a `dist/` |
-| `npm start` | Ejecuta `dist/server.js` |
+| `npm start` | Ejecuta `dist/server.js` (después de `build`) |
 | `npm run typecheck` | Verificación de tipos sin emitir |
+| `npm run seed:admin` | Crea el administrador inicial |
 
-### Base de datos en local
+### 6. Iniciar el frontend
 
-```bash
-mysql -u root -p < database/schema.sql   # crea la BD siae y la tabla USUARIO
-```
+En **otra** terminal:
 
-### Frontend en local
-
-```bash
+```powershell
 cd frontend
 npm install
-npm run dev                       # http://localhost:5173 (login; registro en /registro)
+npm run dev               # http://localhost:5173
 ```
 
-Opcional: crea `frontend/.env` con `VITE_API_URL=http://localhost:3000/api/v1` (es el valor por defecto).
+El frontend llama a `http://localhost:3000/api/v1` por defecto. Si la API está en otra dirección, crea `frontend\.env` con `VITE_API_URL=...`; si cambias el puerto del frontend, actualiza `CORS_ORIGIN` en `backend\.env`.
+
+### 7. Comprobar que todo funciona
+
+1. `http://localhost:3000/api/health` responde `{"ok":true,...}` (backend arriba).
+2. La terminal del backend no muestra errores de conexión a MySQL (`ECONNREFUSED`: MySQL detenido · `ER_ACCESS_DENIED_ERROR`: usuario o contraseña de `backend\.env`).
+3. Abre `http://localhost:5173`, inicia sesión con `admin.siae` y entra al panel `/admin`.
+4. Como docente, sube un material a un taller: el archivo aparece en `uploads\materiales\`.
 
 ### Registro de usuarios (SCRUM-11 · HU-008D)
 
@@ -294,28 +362,7 @@ npm run seed:admin        # crea admin.siae@<CORREO_DOMINIO_INSTITUCIONAL>; si y
 
 Cambia la contraseña temporal después del primer inicio de sesión.
 
-### Docker Compose
-
-Tres servicios: `mysql` (MySQL 8.0), `backend` (Node.js) y `nginx` (sirve la SPA compilada y reenvía `/api/*` al backend). Archivos: `docker-compose.yml`, `docker/backend.Dockerfile`, `docker/nginx.Dockerfile` y `nginx/default.conf`.
-
-```bash
-cp .env.example .env          # cambia DB_PASSWORD, MYSQL_ROOT_PASSWORD, JWT_SECRET, COOKIE_SECRET y SEED_ADMIN_PASSWORD
-docker compose up -d --build  # la primera vez construye las imágenes; después basta: docker compose up -d
-```
-
-- App: `http://localhost:8080` · Health: `http://localhost:8080/api/health` (puerto en `NGINX_PORT`).
-- MySQL queda solo en `127.0.0.1:3308` (puerto en `MYSQL_HOST_PORT`) para Workbench o seeds.
-- `database/schema.sql` se ejecuta **solo la primera vez** (volumen `mysql_data` vacío). Si cambia el esquema, aplica el cambio a mano o recrea la BD con `docker compose down -v` (**borra todos los datos**).
-- Volúmenes persistentes: `mysql_data` (base de datos) y `uploads` (materiales). `docker compose down` los conserva; `down -v` los elimina.
-
-```bash
-# Administrador inicial (usa SEED_ADMIN_PASSWORD de .env)
-docker compose exec backend node dist/scripts/seed-admin.js
-# Datos de ejemplo del catálogo (solo desarrollo)
-docker compose exec -T mysql sh -c 'mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" siae' < database/seed-catalogo.sql
-```
-
-> Con `NODE_ENV=production` la cookie de sesión es `Secure` y requiere HTTPS: falta agregar el bloque `:443` con certificado en `nginx/default.conf` antes de desplegar en producción.
+> Con `NODE_ENV=production` la cookie de sesión es `Secure` y requiere HTTPS (por ejemplo, detrás de un proxy inverso con certificado).
 
 ---
 
