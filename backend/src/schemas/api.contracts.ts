@@ -600,9 +600,39 @@ export const inscritoGrupoDtoSchema = z.object({
   id_inscripcion: z.number().int(),
   matricula: z.string(),
   nombre: z.string(),
+  correo: z.string(),
   estado: estadoInscripcionSchema,
+  fecha_registro: z.string(),
+  fecha_cancelacion: z.string().nullable(),
 });
 export type InscritoGrupoDTO = z.infer<typeof inscritoGrupoDtoSchema>;
+
+/**
+ * PATCH /api/v1/actividades/:id/inscritos/:id_inscripcion/baja
+ * Baja de un alumno por el personal o el docente responsable (dos pasos: el
+ * frontend confirma y envía { confirmacion: true }). Misma transacción con
+ * SELECT ... FOR UPDATE que la baja voluntaria (RIES-DIS-001).
+ */
+export const bajaInscritoParamsSchema = z.object({ id: idSchema, id_inscripcion: idSchema }).strict();
+export const bajaInscritoSchema = z
+  .object({
+    confirmacion: z.literal(true, {
+      errorMap: () => ({ message: 'Debes confirmar la baja del alumno' }),
+    }),
+  })
+  .strict();
+
+/**
+ * PATCH /api/v1/actividades/:id/cupo (Administrador, Personal o docente responsable)
+ * Regla de servidor (Tabla 40): no puede ser menor que las inscripciones
+ * 'Activa' actuales → se valida con SELECT ... FOR UPDATE.
+ */
+export const cambiarCupoSchema = z
+  .object({
+    cupo_maximo: z.number().int('Debe ser entero').positive('El cupo debe ser mayor que cero'),
+  })
+  .strict();
+export type CambiarCupoRequest = z.infer<typeof cambiarCupoSchema>;
 
 /* ============================================================================
  * 6. MOD-003 · EVALUADOR DE CRÉDITOS  (SCRUM-34, 35, 36)
@@ -851,6 +881,8 @@ export const API_ROUTES = [
   { method: 'GET', path: '/api/v1/inscripciones/me', modulo: 'MOD-001', ticket: 'SCRUM-31', roles: ['Alumno'], descripcion: 'Mis inscripciones' },
   { method: 'PATCH', path: '/api/v1/inscripciones/:id/cancelar', modulo: 'MOD-001', ticket: 'SCRUM-31', roles: ['Alumno'], propiedad: true, body: 'cancelarInscripcionSchema', descripcion: 'Baja voluntaria en dos pasos (FOR UPDATE)' },
   { method: 'GET', path: '/api/v1/actividades/:id/inscritos', modulo: 'MOD-001', ticket: 'SCRUM-28', roles: ['Administrador', 'Personal', 'Docente', 'Alumno'], propiedad: true, descripcion: 'Lista del grupo; Docente/Alumno solo si es responsable (RN-008)' },
+  { method: 'PATCH', path: '/api/v1/actividades/:id/inscritos/:id_inscripcion/baja', modulo: 'MOD-001', ticket: 'SCRUM-28', roles: ['Administrador', 'Personal', 'Docente'], propiedad: true, body: 'bajaInscritoSchema', descripcion: 'Da de baja a un alumno del grupo; Docente solo en sus talleres. Periodo Activo (FOR UPDATE)' },
+  { method: 'PATCH', path: '/api/v1/actividades/:id/cupo', modulo: 'MOD-001', ticket: 'SCRUM-28', roles: ['Administrador', 'Personal', 'Docente'], propiedad: true, body: 'cambiarCupoSchema', descripcion: 'Cambia el cupo; nunca menor que los inscritos activos. Recalcula Llena/Activa (FOR UPDATE)' },
 
   // MOD-003 Evaluador
   { method: 'PUT', path: '/api/v1/inscripciones/:id/avance', modulo: 'MOD-003', ticket: 'SCRUM-34', roles: ['Administrador', 'Personal', 'Docente'], propiedad: true, body: 'registrarAvanceSchema', descripcion: 'Captura asistencia/evidencia; Docente solo en sus talleres asignados. No cambia estatus_credito' },

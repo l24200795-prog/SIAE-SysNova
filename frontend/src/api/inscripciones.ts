@@ -45,3 +45,27 @@ export const cancelarInscripcion = (
   id_inscripcion: number,
 ): Promise<{ inscripcion: InscripcionDTO; lugar_liberado: boolean }> =>
   apiPatch(`/inscripciones/${id_inscripcion}/cancelar`, { confirmacion: true });
+
+/* ---- Gestión del grupo (personal y docente responsable · SCRUM-28) ------- */
+
+/** Espejo de inscritoGrupoDtoSchema. */
+export interface InscritoGrupoDTO {
+  id_inscripcion: number;
+  matricula: string;
+  nombre: string;
+  correo: string;
+  estado: EstadoInscripcion;
+  fecha_registro: string;
+  fecha_cancelacion: string | null;
+}
+
+/** GET /actividades/:id/inscritos → alumnos del taller (activos primero). */
+export const listarInscritos = (id_actividad: number): Promise<InscritoGrupoDTO[]> =>
+  apiGet<InscritoGrupoDTO[]>(`/actividades/${id_actividad}/inscritos`);
+
+/** PATCH /actividades/:id/inscritos/:id_inscripcion/baja. Solo después de confirmar en pantalla. */
+export const darDeBajaInscrito = (
+  id_actividad: number,
+  id_inscripcion: number,
+): Promise<{ id_inscripcion: number; lugar_liberado: boolean; lugares_disponibles: number }> =>
+  apiPatch(`/actividades/${id_actividad}/inscritos/${id_inscripcion}/baja`, { confirmacion: true });

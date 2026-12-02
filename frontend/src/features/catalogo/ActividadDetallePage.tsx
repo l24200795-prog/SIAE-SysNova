@@ -5,6 +5,8 @@
  *  - Administrador, Personal o docente responsable: además sube archivos
  *    (SCR-004) con barra de progreso.
  *  - Alumno no inscrito: el servidor responde 403 y se le invita a inscribirse.
+ *  - Administrador, Personal o docente responsable: también administran el grupo
+ *    (lista de alumnos, bajas y cupo · SCRUM-28, ver GestionGrupo).
  * Las reglas reales las aplica el backend; aquí solo se decide qué mostrar.
  */
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
@@ -27,6 +29,7 @@ import { misSolicitudes, solicitarTaller, type SolicitudResponsableDTO } from '.
 import { useSesion } from '../../auth/SesionContext';
 import { AvisoFormulario, CLASE_BOTON_PRIMARIO, Spinner, type Aviso } from '../../components/formulario';
 import PanelLayout from '../panel/PanelLayout';
+import GestionGrupo from './GestionGrupo';
 
 const hora = (h: string) => h.slice(0, 5);
 const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -454,6 +457,13 @@ export default function ActividadDetallePage() {
                 </ul>
               )}
             </section>
+
+            {puedeSubir && (
+              <GestionGrupo
+                actividad={actividad}
+                onCambio={() => void obtenerActividad(id_actividad).then(setActividad).catch(() => undefined)}
+              />
+            )}
           </div>
 
           {puedeSubir && <SubirMaterial id_actividad={actividad.id_actividad} onSubido={() => void cargarMateriales()} />}
