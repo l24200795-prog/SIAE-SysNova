@@ -14,10 +14,10 @@ import { INICIO_POR_ROL, useSesion } from '../../auth/SesionContext';
 import { Spinner, claseControl } from '../../components/formulario';
 import PanelLayout from '../panel/PanelLayout';
 
-const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+export const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const ESTADOS: EstadoActividad[] = ['Activa', 'Llena', 'Borrador', 'Cerrada', 'Inactiva'];
 
-const COLOR_ESTADO: Record<EstadoActividad, string> = {
+export const COLOR_ESTADO: Record<EstadoActividad, string> = {
   Activa: 'bg-emerald-100 text-emerald-800 ring-emerald-600/20',
   Llena: 'bg-amber-100 text-amber-800 ring-amber-600/20',
   Borrador: 'bg-slate-100 text-slate-600 ring-slate-500/20',

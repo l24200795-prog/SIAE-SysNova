@@ -10,6 +10,7 @@ import PanelAdmin from './features/panel/PanelAdmin';
 import { PanelAlumno, PanelDocente, PanelPersonal } from './features/panel/PanelesRol';
 import ParametrosPage from './features/parametros/ParametrosPage';
 import RegisterPage from './features/registro/RegisterPage';
+import TalleresPage from './features/talleres/TalleresPage';
 
 /**
  * Rutas de la SPA. Cada panel solo se muestra al rol indicado; si otro rol
@@ -31,6 +32,8 @@ export default function App() {
           <Route path="/alumno/inscripciones" element={<RutaProtegida roles={['Alumno']}><MisInscripcionesPage /></RutaProtegida>} />
           <Route path="/docente"element={<RutaProtegida roles={['Docente']}><PanelDocente /></RutaProtegida>} />
           <Route path="/personal" element={<RutaProtegida roles={['Personal']}><PanelPersonal /></RutaProtegida>} />
+
+          <Route path="/talleres" element={<RutaProtegida roles={['Administrador', 'Personal']}><TalleresPage /></RutaProtegida>} />
 
           <Route path="/catalogo" element={<RutaProtegida roles={['Alumno', 'Docente', 'Personal', 'Administrador']}><CatalogoPage /></RutaProtegida>} />
           <Route path="/catalogo/:id" element={<RutaProtegida roles={['Alumno', 'Docente', 'Personal', 'Administrador']}><ActividadDetallePage /></RutaProtegida>} />
