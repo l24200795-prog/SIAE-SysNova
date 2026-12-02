@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>SIAE - Ventanilla Administrativa</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 p-6 font-sans">
+  <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-md p-6">
+    <h1 class="text-2xl font-bold text-slate-800 mb-4">Buscador Rápido de Ventanilla</h1>
+
+    <!-- Barra de búsqueda (máx. 2 clics) -->
+    <div class="flex gap-3 mb-4">
+      <input id="inputControl" type="text" placeholder="Ej. 24200936"
+             class="flex-1 border border-slate-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-600"
+             onkeydown="if(event.key === 'Enter') buscarExpediente()">
+      <button onclick="buscarExpediente()"
+              class="bg-blue-700 hover:bg-blue-800 text-white font-semibold px-6 py-2 rounded-lg">
+        Buscar
+      </button>
+    </div>
+
+    <!-- Mensaje de validación FA-2 -->
+    <p id="errorFormato" class="hidden text-red-600 text-sm mb-4">
+      Formato inválido: El Número de Control debe contener 8 o 9 dígitos numéricos.
+    </p>
+
+    <!-- Alerta CA-003-2: Estudiante no localizado -->
+    <div id="alertaNoEncontrado" class="hidden bg-amber-50 border-l-4 border-amber-500 p-4 mb-4 flex justify-between items-center">
+      <span class="text-amber-800 font-medium">Estudiante no localizado en la base de datos</span>
+      <button onclick="abrirAltaExpediente()" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-1.5 rounded-md text-sm font-semibold">
+        + Dar de alta expediente (CU-002)
+      </button>
+    </div>
+
+    <!-- Notificación Visual CA-005-3 -->
+    <div id="bannerLiberado" class="hidden bg-emerald-100 border border-emerald-400 text-emerald-800 px-4 py-3 rounded-lg mb-4 font-semibold">
+      ¡Expediente Liberado! El estudiante ha alcanzado el total de créditos complementarios requeridos.
+    </div>
+
+    <!-- Ficha General y Tabla -->
+    <div id="resultadoExpediente" class="hidden space-y-4">
+      <div class="grid grid-cols-3 gap-4 bg-slate-50 p-4 rounded-lg border">
+        <div>
+          <p class="text-xs text-slate-500">Estudiante</p>
+          <p id="nombreAlumno" class="font-bold text-slate-800">-</p>
+        </div>
+        <div>
+          <p class="text-xs text-slate-500">Créditos Acumulados</p>
+          <p id="totalCreditos" class="font-bold text-blue-700 text-lg">0.0</p>
+        </div>
+        <div>
+          <p class="text-xs text-slate-500">Estado de Liberación</p>
+          <span id="badgeEstado" class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold">-</span>
+        </div>
+      </div>
+
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b bg-slate-100 text-slate-600 text-sm">
+            <th class="p-3">Taller</th>
+            <th class="p-3">Periodo</th>
+            <th class="p-3">Estatus</th>
+            <th class="p-3">Créditos</th>
+          </tr>
+        </thead>
+        <tbody id="tablaTalleres" class="divide-y text-sm"></tbody>
+      </table>
+
+      <div class="flex justify-end">
+        <button id="btnConstancia" disabled
+                class="bg-emerald-600 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold px-5 py-2 rounded-lg">
+          Emitir Constancia Oficial
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function buscarExpediente() {
+      const control = document.getElementById("inputControl").value.trim();
+      const errorFormato = document.getElementById("errorFormato");
+      const alertaNoEncontrado = document.getElementById("alertaNoEncontrado");
+      const resultado = document.getElementById("resultadoExpediente");
+      const bannerLiberado = document.getElementById("bannerLiberado");
+
+      errorFormato.classList.add("hidden");
+      alertaNoEncontrado.classList.add("hidden");
+      resultado.classList.add("hidden");
+      bannerLiberado.classList.add("hidden");
+
+      // FA-2: Validación frontend antes de llamar al servidor
+      if (!/^[0-9]{8,9}$/.test(control)) {
+        errorFormato.classList.remove("hidden");
+        return;
+      }
+
+      const token = localStorage.getItem("token_siae");
+      const resp = await fetch(`http://localhost:8000/api/ventanilla/expediente/${control}`, {
+        headers: { "Authorization": `Bearer ${token}` }
+      });
+
+      if (resp.status === 404) {
+        alertaNoEncontrado.classList.remove("hidden");
+        return;
+      }
+
+      const data = await resp.json();
+      document.getElementById("nombreAlumno").textContent = `${data.estudiante.nombre} (${data.estudiante.numero_control})`;
+      document.getElementById("totalCreditos").textContent = data.total_creditos.toFixed(1);
+
+      const badge = document.getElementById("badgeEstado");
+      const btnConstancia = document.getElementById("btnConstancia");
+      badge.textContent = data.estado_liberacion;
+
+      if (data.habilitar_constancia) {
+        badge.className = "inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800";
+        bannerLiberado.classList.remove("hidden");
+        btnConstancia.disabled = false;
+      } else {
+        badge.className = "inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800";
+        btnConstancia.disabled = true;
+      }
+
+      const tbody = document.getElementById("tablaTalleres");
+      tbody.innerHTML = data.talleres.map(t => `
+        <tr>
+          <td class="p-3">${t.taller_nombre}</td>
+          <td class="p-3">${t.periodo}</td>
+          <td class="p-3">${t.estatus}</td>
+          <td class="p-3">${t.creditos}</td>
+        </tr>
+      `).join("");
+
+      resultado.classList.remove("hidden");
+    }
+
+    function abrirAltaExpediente() {
+      const control = document.getElementById("inputControl").value.trim();
+      window.location.href = `alta_estudiante.html?control=${control}`;
+    }
+  </script>
+</body>
+</html>
