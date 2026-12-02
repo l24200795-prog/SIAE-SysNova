@@ -20,13 +20,13 @@ import {
 import { AvisoFormulario, CLASE_BOTON_PRIMARIO, IconoAlerta, Spinner, type Aviso } from '../../components/formulario';
 import PanelLayout from '../panel/PanelLayout';
 
-const COLOR_CREDITO: Record<EstatusCredito, string> = {
+export const COLOR_CREDITO: Record<EstatusCredito, string> = {
   Pendiente: 'bg-slate-100 text-slate-600 ring-slate-500/20',
   Acreditado: 'bg-emerald-100 text-emerald-800 ring-emerald-600/20',
   'No acreditado': 'bg-error/10 text-error ring-error/20',
 };
 
-const COLOR_ESTADO: Record<EstadoInscripcion, string> = {
+export const COLOR_ESTADO: Record<EstadoInscripcion, string> = {
   Activa: 'bg-primario/10 text-primario ring-primario/20',
   Evaluada: 'bg-institucional/10 text-institucional ring-institucional/20',
   Cancelada: 'bg-slate-200 text-slate-600 ring-slate-500/20',
@@ -34,7 +34,7 @@ const COLOR_ESTADO: Record<EstadoInscripcion, string> = {
 
 const hora = (h: string) => h.slice(0, 5);
 
-function Insignia({ clase, children }: { clase: string; children: string }) {
+export function Insignia({ clase, children }: { clase: string; children: string }) {
   return (
     <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${clase}`}>
       {children}

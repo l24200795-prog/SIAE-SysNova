@@ -15,6 +15,7 @@ import { inscripcionesRouter } from './modules/mod001-inscripciones/inscripcione
 import { actividadesRouter } from './modules/mod002-configuracion/actividades.routes';
 import { parametrosRouter } from './modules/mod002-configuracion/parametros.routes';
 import { solicitudActividadRouter, solicitudesRouter } from './modules/mod002-configuracion/solicitudes.routes';
+import { expedientesRouter } from './modules/mod003-evaluador/expedientes.routes';
 import { materialesActividadRouter, materialesRouter } from './modules/mod004-materiales/materiales.routes';
 import { identidadRouter, usuariosRouter } from './modules/mod005-identidad/identidad.routes';
 import type { HealthResponse } from './schemas/api.contracts';
@@ -75,6 +76,7 @@ export const createApp = (): Express => {
   app.use(`${env.API_PREFIX}/parametros`, parametrosRouter); // MOD-002 · SCRUM-25 (GET /publicos sin sesión)
   app.use(`${env.API_PREFIX}/inscripciones`, inscripcionesRouter); // MOD-001 · SCRUM-30 (alta), SCRUM-31 (mis inscripciones, baja)
   // app.use(`${env.API_PREFIX}/avance`, evaluadorRouter);      // MOD-003 · SCRUM-34/35
+  app.use(`${env.API_PREFIX}/expedientes`, expedientesRouter); // MOD-003 · SCRUM-27 (búsqueda en ventanilla)
   app.use(`${env.API_PREFIX}/materiales`, materialesRouter); // MOD-004 · SCRUM-33 (descarga autenticada)
 
   app.use('/api', notFoundHandler);

@@ -60,7 +60,7 @@ export function PanelPersonal() {
       descripcion="Panel del personal de Actividades Extraescolares"
       modulos={[
         { titulo: 'Catálogo de actividades', descripcion: 'Todos los talleres con su horario, aula y cupo.', ticket: 'SCRUM-29', to: '/catalogo' },
-        { titulo: 'Expedientes', descripcion: 'Busca el expediente de un alumno por número de control.', ticket: 'SCRUM-27' },
+        { titulo: 'Expedientes', descripcion: 'Busca el expediente de un alumno por número de control.', ticket: 'SCRUM-27', to: '/expedientes' },
         { titulo: 'Evaluación oficial', descripcion: 'Evalúa inscripciones y acredita créditos.', ticket: 'SCRUM-35' },
         { titulo: 'Constancias', descripcion: 'Genera constancias con folio y código QR.', ticket: 'SCRUM-37' },
         { titulo: 'Gestión de talleres', descripcion: 'Crea, edita y desactiva los talleres del semestre.', ticket: 'SCRUM-24', to: '/talleres' },

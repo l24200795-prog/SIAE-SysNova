@@ -28,11 +28,11 @@ export function RutaProtegida({ roles, children }: { roles: Rol[]; children: Rea
   return <>{children}</>;
 }
 
-/** Login y registro: si ya hay sesión, se manda al panel del rol. */
-export function SoloInvitados({ children }: { children: ReactNode }) {
+/** Login y registro: si ya hay sesión, se manda al panel del rol (salvo los roles en `excepto`). */
+export function SoloInvitados({ excepto = [], children }: { excepto?: Rol[]; children: ReactNode }) {
   const { usuario, cargando } = useSesion();
   if (cargando) return <PantallaCarga />;
-  if (usuario) return <Navigate to={INICIO_POR_ROL[usuario.rol]} replace />;
+  if (usuario && !excepto.includes(usuario.rol)) return <Navigate to={INICIO_POR_ROL[usuario.rol]} replace />;
   return <>{children}</>;
 }
 

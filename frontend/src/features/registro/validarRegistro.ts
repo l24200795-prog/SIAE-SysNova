@@ -29,6 +29,17 @@ const FORMATO_MATRICULA = /^\d+$/;
 export const limpiarMatricula = (valor: string): string =>
   valor.replace(/\D/g, '').slice(0, MATRICULA_LONGITUD);
 
+/** Número de control en una búsqueda: mismo formato que el registro. */
+export const validarNumeroControl = (valor: string): string | undefined => {
+  const v = valor.trim();
+  if (!v) return 'Escribe el número de control';
+  if (!FORMATO_MATRICULA.test(v)) return 'El número de control solo admite números (sin letras, espacios ni símbolos)';
+  if (v.length !== MATRICULA_LONGITUD) {
+    return `El número de control debe tener exactamente ${MATRICULA_LONGITUD} dígitos (llevas ${v.length})`;
+  }
+  return undefined;
+};
+
 /** Devuelve el mensaje de error de un campo, o undefined si es válido. */
 export function validarCampo(campo: CampoRegistro, form: RegistroForm): string | undefined {
   switch (campo) {

@@ -197,6 +197,7 @@ export default function PanelAdmin() {
       <SolicitudesResponsable />
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <TarjetaModulo titulo="Expedientes" descripcion="Busca el expediente de un alumno por número de control." ticket="SCRUM-27" to="/expedientes" />
         <TarjetaModulo titulo="Catálogo de actividades" descripcion="Todos los talleres con su horario, aula y cupo." ticket="SCRUM-29" to="/catalogo" />
         <TarjetaModulo titulo="Gestión de talleres" descripcion="Crea, edita y desactiva los talleres del semestre." ticket="SCRUM-24" to="/talleres" />
         <TarjetaModulo titulo="Periodos" descripcion="Alta y cambio de estado de periodos escolares." ticket="SCRUM-18" />
