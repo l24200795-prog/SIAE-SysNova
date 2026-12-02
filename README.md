@@ -296,12 +296,26 @@ Cambia la contraseña temporal después del primer inicio de sesión.
 
 ### Docker Compose
 
-Los archivos de `docker/` se agregan en **SCRUM-11**. Una vez disponibles:
+Tres servicios: `mysql` (MySQL 8.0), `backend` (Node.js) y `nginx` (sirve la SPA compilada y reenvía `/api/*` al backend). Archivos: `docker-compose.yml`, `docker/backend.Dockerfile`, `docker/nginx.Dockerfile` y `nginx/default.conf`.
 
 ```bash
-cp .env.example .env
-docker compose up -d --build
+cp .env.example .env          # cambia DB_PASSWORD, MYSQL_ROOT_PASSWORD, JWT_SECRET, COOKIE_SECRET y SEED_ADMIN_PASSWORD
+docker compose up -d --build  # la primera vez construye las imágenes; después basta: docker compose up -d
 ```
+
+- App: `http://localhost:8080` · Health: `http://localhost:8080/api/health` (puerto en `NGINX_PORT`).
+- MySQL queda solo en `127.0.0.1:3308` (puerto en `MYSQL_HOST_PORT`) para Workbench o seeds.
+- `database/schema.sql` se ejecuta **solo la primera vez** (volumen `mysql_data` vacío). Si cambia el esquema, aplica el cambio a mano o recrea la BD con `docker compose down -v` (**borra todos los datos**).
+- Volúmenes persistentes: `mysql_data` (base de datos) y `uploads` (materiales). `docker compose down` los conserva; `down -v` los elimina.
+
+```bash
+# Administrador inicial (usa SEED_ADMIN_PASSWORD de .env)
+docker compose exec backend node dist/scripts/seed-admin.js
+# Datos de ejemplo del catálogo (solo desarrollo)
+docker compose exec -T mysql sh -c 'mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" siae' < database/seed-catalogo.sql
+```
+
+> Con `NODE_ENV=production` la cookie de sesión es `Secure` y requiere HTTPS: falta agregar el bloque `:443` con certificado en `nginx/default.conf` antes de desplegar en producción.
 
 ---
 

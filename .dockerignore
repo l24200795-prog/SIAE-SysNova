@@ -1,0 +1,10 @@
+# Contexto de la imagen nginx (raíz del repo): solo necesita frontend/ y nginx/.
+.git
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+.env
+uploads
+backend
+database
