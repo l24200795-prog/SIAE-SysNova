@@ -2,7 +2,7 @@
  * Catálogo de actividades (MOD-002 · SCR-002). Tipos espejo de actividadDtoSchema
  * en backend/src/schemas/api.contracts.ts.
  */
-import { apiGet } from './client';
+import { apiGet, apiPatch } from './client';
 
 export type EstadoActividad = 'Borrador' | 'Activa' | 'Llena' | 'Cerrada' | 'Inactiva';
 
@@ -41,3 +41,13 @@ export const listarActividades = (filtros: FiltrosCatalogo = {}): Promise<Activi
 /** GET /actividades/:id → detalle (SCR-003). */
 export const obtenerActividad = (id_actividad: number): Promise<ActividadDTO> =>
   apiGet<ActividadDTO>(`/actividades/${id_actividad}`);
+
+/**
+ * PATCH /actividades/:id/cupo (Administrador, Personal o docente responsable).
+ * El servidor rechaza un cupo menor que los inscritos activos (409).
+ */
+export const cambiarCupo = (
+  id_actividad: number,
+  cupo_maximo: number,
+): Promise<{ cupo_maximo: number; inscritos: number; lugares_disponibles: number; estado: EstadoActividad }> =>
+  apiPatch(`/actividades/${id_actividad}/cupo`, { cupo_maximo });

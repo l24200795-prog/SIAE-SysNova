@@ -6,7 +6,13 @@
  */
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { pool } from '../../config/db';
-import type { EstadoActividad, EstadoInscripcion, EstadoPeriodo, MiInscripcionDTO } from '../../schemas/api.contracts';
+import type {
+  EstadoActividad,
+  EstadoInscripcion,
+  EstadoPeriodo,
+  InscritoGrupoDTO,
+  MiInscripcionDTO,
+} from '../../schemas/api.contracts';
 
 interface MiInscripcionRow extends RowDataPacket {
   id_inscripcion: number;
@@ -98,6 +104,8 @@ export const leerActividadDeInscripcion = async (conn: PoolConnection, id_inscri
 
 export interface ActividadBloqueada {
   nombre: string;
+  /** NULL = taller sin docente. Sirve para autorizar al docente responsable. */
+  id_responsable: number | null;
   estado: EstadoActividad;
   cupo_maximo: number;
   periodo_estado: EstadoPeriodo;
@@ -106,7 +114,7 @@ export interface ActividadBloqueada {
 /** Bloquea la actividad (mismo orden que la inscripción: ACTIVIDAD primero, evita deadlocks). */
 export const bloquearActividad = async (conn: PoolConnection, id_actividad: number): Promise<ActividadBloqueada | null> => {
   const [rows] = await conn.execute<(RowDataPacket & ActividadBloqueada)[]>(
-    `SELECT a.nombre, a.estado, a.cupo_maximo, p.estado AS periodo_estado
+    `SELECT a.nombre, a.id_responsable, a.estado, a.cupo_maximo, p.estado AS periodo_estado
        FROM ACTIVIDAD a JOIN PERIODO p ON p.id_periodo = a.id_periodo
       WHERE a.id_actividad = ? FOR UPDATE`,
     [id_actividad],
@@ -193,4 +201,78 @@ export const buscarMiInscripcion = async (
     [id_inscripcion],
   );
   return rows[0] ?? null;
+};
+
+/* ---- Gestión del grupo (personal y docente responsable · SCRUM-28) ------- */
+
+/** Sin bloqueo: solo para autorizar la consulta de la lista. */
+export const buscarResponsable = async (id_actividad: number): Promise<{ id_responsable: number | null } | null> => {
+  const [rows] = await pool.execute<(RowDataPacket & { id_responsable: number | null })[]>(
+    'SELECT id_responsable FROM ACTIVIDAD WHERE id_actividad = ?',
+    [id_actividad],
+  );
+  return rows[0] ?? null;
+};
+
+interface InscritoRow extends RowDataPacket {
+  id_inscripcion: number;
+  matricula: string;
+  nombre: string;
+  correo: string;
+  estado: EstadoInscripcion;
+  fecha_registro: Date;
+  fecha_cancelacion: Date | null;
+}
+
+/** Alumnos del taller: primero los 'Activa', luego por nombre. */
+export const listarInscritos = async (id_actividad: number): Promise<InscritoGrupoDTO[]> => {
+  const [rows] = await pool.execute<InscritoRow[]>(
+    `SELECT i.id_inscripcion, u.matricula, u.nombre, u.correo, i.estado, i.fecha_registro, i.fecha_cancelacion
+       FROM INSCRIPCION i
+       JOIN USUARIO u ON u.id_usuario = i.id_alumno
+      WHERE i.id_actividad = ?
+      ORDER BY i.estado = 'Activa' DESC, u.nombre ASC, i.id_inscripcion ASC`,
+    [id_actividad],
+  );
+  return rows.map((r) => ({
+    id_inscripcion: r.id_inscripcion,
+    matricula: r.matricula,
+    nombre: r.nombre,
+    correo: r.correo,
+    estado: r.estado,
+    fecha_registro: r.fecha_registro.toISOString(),
+    fecha_cancelacion: r.fecha_cancelacion ? r.fecha_cancelacion.toISOString() : null,
+  }));
+};
+
+/**
+ * Nuevo cupo + estado coherente con él, en un solo UPDATE (dentro de la
+ * transacción, con la ACTIVIDAD ya bloqueada): 'Activa' que se llena → 'Llena';
+ * 'Llena' con lugares → 'Activa'. Borrador/Cerrada/Inactiva no cambian.
+ */
+export const actualizarCupo = async (
+  conn: PoolConnection,
+  id_actividad: number,
+  cupo_maximo: number,
+  inscritos: number,
+): Promise<void> => {
+  await conn.execute(
+    `UPDATE ACTIVIDAD
+        SET cupo_maximo = ?,
+            estado = CASE
+              WHEN estado = 'Activa' AND ? >= ? THEN 'Llena'
+              WHEN estado = 'Llena'  AND ? <  ? THEN 'Activa'
+              ELSE estado
+            END
+      WHERE id_actividad = ?`,
+    [cupo_maximo, inscritos, cupo_maximo, inscritos, cupo_maximo, id_actividad],
+  );
+};
+
+export const leerEstadoActividad = async (conn: PoolConnection, id_actividad: number): Promise<EstadoActividad | null> => {
+  const [rows] = await conn.execute<(RowDataPacket & { estado: EstadoActividad })[]>(
+    'SELECT estado FROM ACTIVIDAD WHERE id_actividad = ?',
+    [id_actividad],
+  );
+  return rows[0]?.estado ?? null;
 };
