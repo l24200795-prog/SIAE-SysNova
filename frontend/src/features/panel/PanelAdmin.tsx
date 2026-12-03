@@ -1,5 +1,6 @@
 /**
- * Panel del Administrador (SCRUM-17): lista de cuentas y alta de usuarios.
+ * Panel del Administrador (SCRUM-17): lista de cuentas, alta, edición y
+ * baja/reactivación lógica de usuarios (ver FilaUsuario).
  * Es el ÚNICO camino para crear Docente, Personal o Administrador; el registro
  * público solo crea Alumnos. El backend exige rol Administrador (403 si no).
  */
@@ -7,6 +8,7 @@ import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } fr
 import type { Rol, UsuarioDTO } from '../../api/auth';
 import { ApiError } from '../../api/client';
 import { crearUsuario, listarUsuarios } from '../../api/usuarios';
+import { useSesion } from '../../auth/SesionContext';
 import {
   AvisoFormulario,
   CLASE_BOTON_PRIMARIO,
@@ -17,7 +19,8 @@ import {
   type Aviso,
 } from '../../components/formulario';
 import { DOMINIO_INSTITUCIONAL, MATRICULA_LONGITUD, limpiarMatricula } from '../registro/validarRegistro';
-import PanelLayout, { InsigniaRol, TarjetaModulo } from './PanelLayout';
+import FilaUsuario from './FilaUsuario';
+import PanelLayout, { TarjetaModulo } from './PanelLayout';
 import SolicitudesResponsable from './SolicitudesResponsable';
 
 interface NuevoUsuarioForm {
@@ -49,6 +52,7 @@ const validar = (f: NuevoUsuarioForm): Errores => {
 };
 
 export default function PanelAdmin() {
+  const { usuario: yo } = useSesion();
   const [usuarios, setUsuarios] = useState<UsuarioDTO[]>([]);
   const [cargando, setCargando] = useState(true);
   const [errorLista, setErrorLista] = useState<string | null>(null);
@@ -175,19 +179,12 @@ export default function PanelAdmin() {
           ) : (
             <ul className="divide-y divide-slate-100">
               {usuarios.map((u) => (
-                <li key={u.id_usuario} className="flex items-center justify-between gap-3 px-5 py-3.5 transition hover:bg-fondo sm:px-6">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-texto">
-                      {u.nombre}
-                      {!u.activo && <span className="ml-2 text-xs font-normal text-error">(inactivo)</span>}
-                    </p>
-                    <p className="truncate text-xs text-slate-500">
-                      {u.correo}
-                      {u.matricula && ` · ${u.matricula}`}
-                    </p>
-                  </div>
-                  <InsigniaRol rol={u.rol} />
-                </li>
+                <FilaUsuario
+                  key={u.id_usuario}
+                  usuario={u}
+                  esYo={u.id_usuario === yo?.id_usuario}
+                  onCambio={(nuevo) => setUsuarios((lista) => lista.map((x) => (x.id_usuario === nuevo.id_usuario ? nuevo : x)))}
+                />
               ))}
             </ul>
           )}

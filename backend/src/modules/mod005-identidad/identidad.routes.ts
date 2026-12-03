@@ -8,12 +8,15 @@ import { env } from '../../config/env';
 import { requireAuth, requireRole } from '../../middlewares/auth.middleware';
 import { validate } from '../../middlewares/validate.middleware';
 import {
+  actualizarUsuarioSchema,
   buildLoginSchema,
   buildRegistroSchema,
+  cambiarEstadoUsuarioSchema,
   crearUsuarioSchema,
+  idParamsSchema,
   listarUsuariosQuerySchema,
 } from '../../schemas/api.contracts';
-import { crear, listar, login, logout, me, registrar } from './identidad.controller';
+import { cambiarEstado, crear, editar, listar, login, logout, me, registrar } from './identidad.controller';
 import { recuperacionRouter } from './recuperacion.routes';
 
 export const identidadRouter = Router();
@@ -38,3 +41,5 @@ export const usuariosRouter = Router();
 usuariosRouter.use(requireAuth, requireRole('Administrador'));
 usuariosRouter.get('/', validate({ query: listarUsuariosQuerySchema }), listar);
 usuariosRouter.post('/', validate({ body: crearUsuarioSchema }), crear);
+usuariosRouter.patch('/:id', validate({ params: idParamsSchema, body: actualizarUsuarioSchema }), editar);
+usuariosRouter.patch('/:id/estado', validate({ params: idParamsSchema, body: cambiarEstadoUsuarioSchema }), cambiarEstado);
