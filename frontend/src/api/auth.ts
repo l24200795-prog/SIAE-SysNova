@@ -51,9 +51,17 @@ export interface SolicitarRecuperacionRequest {
   correo: string;
 }
 
-/**
- * POST /auth/recuperar → 200 genérico (no revela si el correo existe).
- * Pendiente en el backend (SCRUM-16): aún no se llama desde la interfaz.
- */
-export const solicitarRecuperacion = (datos: SolicitarRecuperacionRequest): Promise<unknown> =>
-  apiPost('/auth/recuperar', datos);
+/** POST /auth/forgot-password → 200 genérico (no revela si el correo existe). */
+export const solicitarRecuperacion = (datos: SolicitarRecuperacionRequest): Promise<{ mensaje: string }> =>
+  apiPost('/auth/forgot-password', datos);
+
+/** POST /auth/verify-reset-code → token de un solo uso para cambiar la contraseña. */
+export const verificarCodigo = (datos: { correo: string; codigo: string }): Promise<{ token: string }> =>
+  apiPost('/auth/verify-reset-code', datos);
+
+/** POST /auth/reset-password → cambia la contraseña con el token. */
+export const restablecerContrasena = (datos: {
+  token: string;
+  contrasena_nueva: string;
+  confirmacion: string;
+}): Promise<{ mensaje: string }> => apiPost('/auth/reset-password', datos);

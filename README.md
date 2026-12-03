@@ -56,7 +56,7 @@ SIAE es un **monolito modular**: un solo backend desplegable, organizado en mód
                               │ MySQL 8.0      │      │ Carpeta        │
                               │ InnoDB · 3FN   │      │ uploads/       │
                               └────────────────┘      └───────────────┘
-                                      Nodemailer → SMTP institucional
+                                      Nodemailer → SMTP (Gmail)
 ```
 
 Se ejecuta directamente en Windows: MySQL 8.0 como servicio local, backend y frontend con `npm` (ver [Puesta en marcha](#puesta-en-marcha)).
@@ -82,7 +82,7 @@ Se ejecuta directamente en Windows: MySQL 8.0 como servicio local, backend y fro
 | Autenticación | JWT en cookie `HttpOnly`/`Secure`/`SameSite` · BCrypt (costo >= 10) |
 | Autorización | Middleware RBAC: Administrador, Personal, Docente, Alumno (+ permiso dinámico de promotor RN-008) |
 | Archivos | Multer (PDF, DOCX, JPG, PNG; tamaño máximo desde `PARAMETRO_SISTEMA`) |
-| Correo | Nodemailer vía SMTP |
+| Correo | Nodemailer vía SMTP (Gmail) |
 | Infraestructura | Windows · MySQL 8.0 local · Node.js/npm (sin contenedores) |
 
 ### Paleta institucional (Tailwind)
@@ -150,7 +150,7 @@ modXXX-nombre/
 | **MOD-002 Configuración** | Periodos lectivos, aulas, talleres (baja lógica), `PARAMETRO_SISTEMA` | SCRUM-18, 19, 24, 25 |
 | **MOD-003 Evaluador** | Captura de asistencia/evidencias, motor automático de créditos, estado "Liberado", expedientes | SCRUM-27, 32, 34, 35, 36 |
 | **MOD-004 Materiales** | Repositorio de materiales por taller (Multer) | SCRUM-33 |
-| **MOD-005 Identidad/RBAC** | Login BCrypt + JWT, bloqueo por fuerza bruta, recuperación SMTP, cuentas y roles | SCRUM-15, 16, 17 |
+| **MOD-005 Identidad/RBAC** | Login BCrypt + JWT, bloqueo por fuerza bruta, recuperación de contraseña por correo (SMTP), cuentas y roles | SCRUM-15, 16, 17 |
 
 ---
 
@@ -289,6 +289,7 @@ Edita `backend\.env`:
 | `DB_NAME` | `siae` |
 | `DB_USER` / `DB_PASSWORD` | el usuario creado en el paso 3 |
 | `JWT_SECRET`, `COOKIE_SECRET` | cadenas aleatorias: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `SMTP_USER` / `SMTP_PASSWORD` | Gmail de SIAE y su [contraseña de aplicación](https://myaccount.google.com/apppasswords) (sin espacios); sin ellas la recuperación de contraseña responde 503 |
 | `UPLOADS_DIR` | `../uploads` (materiales en la carpeta `uploads\materiales` de la raíz) |
 | `SEED_ADMIN_PASSWORD` | contraseña temporal del administrador inicial |
 
@@ -348,7 +349,7 @@ curl -i -X POST http://localhost:3000/api/v1/auth/registro \
 
 - `POST /api/v1/auth/login` compara la contraseña con el hash BCrypt y emite el JWT en la cookie `HttpOnly` (`SameSite=Lax`, `Secure` en producción). `GET /auth/me` devuelve la sesión y `POST /auth/logout` la cierra.
 - En la pantalla se puede escribir el correo completo o solo el **usuario** (la parte antes de la `@`, p. ej. `admin.siae` o `l24200824`).
-- Respuestas: `404` cuenta no registrada · `401` contraseña incorrecta · `403` cuenta desactivada · `429` tras 5 contraseñas incorrectas en 15 min (bloqueo en memoria del proceso).
+- Respuestas: `401` correo o contraseña incorrectos (no revela si la cuenta existe) · `403` cuenta desactivada · `429` tras 5 contraseñas incorrectas en 15 min (bloqueo en memoria del proceso).
 - Paneles por rol: `/admin`, `/alumno`, `/docente`, `/personal`. El backend aplica `requireAuth` + `requireRole` (401/403); las guardas de React son solo UX.
 - `GET/POST /api/v1/usuarios` (solo Administrador): único camino para crear Docente, Personal o Administrador.
 
@@ -363,6 +364,21 @@ npm run seed:admin        # crea admin.siae@<CORREO_DOMINIO_INSTITUCIONAL>; si y
 Cambia la contraseña temporal después del primer inicio de sesión.
 
 > Con `NODE_ENV=production` la cookie de sesión es `Secure` y requiere HTTPS (por ejemplo, detrás de un proxy inverso con certificado).
+
+### Recuperación de contraseña (SCRUM-16)
+
+Flujo en `/recuperar-contrasena`: correo → código de 6 dígitos → nueva contraseña.
+
+| Endpoint (público) | Qué hace |
+|---|---|
+| `POST /api/v1/auth/forgot-password` | Envía el código por correo. Respuesta genérica: no revela si la cuenta existe. `503` si falta configurar SMTP |
+| `POST /api/v1/auth/verify-reset-code` | Código correcto → token de un solo uso. `400` si es incorrecto, venció o agotó intentos |
+| `POST /api/v1/auth/reset-password` | Token → nueva contraseña (BCrypt) |
+
+- El código vence en 10 minutos, admite 5 intentos y se guarda solo como hash. Pedir otro anula el anterior (espera de 60 s, máximo 5 por hora).
+- Al cambiar la contraseña se cierran las sesiones abiertas: el JWT lleva una huella de la contraseña.
+- Requiere la tabla `RECUPERACION_CONTRASENA` de `database/schema.sql`.
+- El correo sale del Gmail configurado en `SMTP_USER`; Gmail limita los envíos por día.
 
 ---
 

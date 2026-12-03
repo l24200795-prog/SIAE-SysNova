@@ -216,11 +216,23 @@ export const buildRegistroSchema = (dominioInstitucional: string) =>
     .strict();
 export type RegistroRequest = z.infer<ReturnType<typeof buildRegistroSchema>>;
 
-/** POST /api/v1/auth/recuperar · Respuesta siempre 200 genérica (no revela si el correo existe). */
+/** POST /api/v1/auth/forgot-password · Respuesta siempre 200 genérica (no revela si el correo existe). */
 export const solicitarRecuperacionSchema = z.object({ correo: correoSchema }).strict();
 export type SolicitarRecuperacionRequest = z.infer<typeof solicitarRecuperacionSchema>;
 
-/** POST /api/v1/auth/restablecer */
+/** POST /api/v1/auth/verify-reset-code · Devuelve el token de un solo uso (PROPUESTA SCRUM-16). */
+export const verificarCodigoSchema = z
+  .object({
+    correo: correoSchema,
+    codigo: z
+      .string({ required_error: 'El código es obligatorio' })
+      .trim()
+      .regex(/^\d{6}$/, 'El código debe tener 6 dígitos'),
+  })
+  .strict();
+export type VerificarCodigoRequest = z.infer<typeof verificarCodigoSchema>;
+
+/** POST /api/v1/auth/reset-password */
 export const restablecerContrasenaSchema = z
   .object({
     token: z.string().min(32, 'Token inválido').max(512, 'Token inválido'),
@@ -319,6 +331,7 @@ export interface JwtPayload {
   sub: number; // id_usuario
   rol: Rol;
   matricula: string | null;
+  huella: string; // cambia con la contraseña: invalida las sesiones anteriores (PROPUESTA SCRUM-16)
 }
 
 /* ============================================================================
@@ -895,8 +908,9 @@ export const API_ROUTES = [
   { method: 'POST', path: '/api/v1/auth/registro', modulo: 'MOD-005', ticket: 'SCRUM-11', roles: 'public', body: 'buildRegistroSchema', descripcion: 'Autorregistro de Alumno con correo institucional y matrícula (BCrypt). 201 · 400 · 409' },
   { method: 'POST', path: '/api/v1/auth/logout', modulo: 'MOD-005', ticket: 'SCRUM-15', roles: 'authenticated', descripcion: 'Cierra sesión y limpia la cookie' },
   { method: 'GET', path: '/api/v1/auth/me', modulo: 'MOD-005', ticket: 'SCRUM-15', roles: 'authenticated', descripcion: 'Sesión actual (SesionDTO)' },
-  { method: 'POST', path: '/api/v1/auth/recuperar', modulo: 'MOD-005', ticket: 'SCRUM-16', roles: 'public', body: 'solicitarRecuperacionSchema', descripcion: 'Envía enlace de recuperación por SMTP' },
-  { method: 'POST', path: '/api/v1/auth/restablecer', modulo: 'MOD-005', ticket: 'SCRUM-16', roles: 'public', body: 'restablecerContrasenaSchema', descripcion: 'Restablece contraseña con token' },
+  { method: 'POST', path: '/api/v1/auth/forgot-password', modulo: 'MOD-005', ticket: 'SCRUM-16', roles: 'public', body: 'solicitarRecuperacionSchema', descripcion: 'Envía el código de recuperación por correo (SMTP); respuesta genérica (PROPUESTA)' },
+  { method: 'POST', path: '/api/v1/auth/verify-reset-code', modulo: 'MOD-005', ticket: 'SCRUM-16', roles: 'public', body: 'verificarCodigoSchema', descripcion: 'Verifica el código y emite un token de un solo uso (PROPUESTA)' },
+  { method: 'POST', path: '/api/v1/auth/reset-password', modulo: 'MOD-005', ticket: 'SCRUM-16', roles: 'public', body: 'restablecerContrasenaSchema', descripcion: 'Restablece la contraseña con el token (PROPUESTA)' },
   { method: 'GET', path: '/api/v1/usuarios', modulo: 'MOD-005', ticket: 'SCRUM-17', roles: ['Administrador'], descripcion: 'Lista usuarios' },
   { method: 'POST', path: '/api/v1/usuarios', modulo: 'MOD-005', ticket: 'SCRUM-17', roles: ['Administrador'], body: 'crearUsuarioSchema', descripcion: 'Alta de usuario (BCrypt costo >= 10)' },
   { method: 'PATCH', path: '/api/v1/usuarios/:id', modulo: 'MOD-005', ticket: 'SCRUM-17', roles: ['Administrador'], body: 'actualizarUsuarioSchema', descripcion: 'Edita usuario (matrícula inmutable)' },

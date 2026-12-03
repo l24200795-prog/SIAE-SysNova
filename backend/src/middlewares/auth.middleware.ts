@@ -11,8 +11,12 @@
  *   Deja el usuario en req.usuario. Sin sesión válida → 401 UNAUTHENTICATED.
  * - requireRole(...roles): debe ir DESPUÉS de requireAuth. Rol no permitido → 403.
  *
+ * - El JWT lleva una huella de la contraseña: al cambiarla, las sesiones abiertas
+ *   antes del cambio dejan de valer (SCRUM-16).
+ *
  * La identidad SIEMPRE sale de aquí (del token), nunca del body/params/query.
  */
+import { createHmac } from 'node:crypto';
 import type { CookieOptions, NextFunction, Request, RequestHandler, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { env, isProduction } from '../config/env';
@@ -32,9 +36,18 @@ declare global {
 
 const ALGORITMO = 'HS256' as const;
 
+/** Cambia cuando cambia la contraseña. HMAC: del token no se puede deducir el hash. */
+const huellaContrasena = (contrasena_hash: string): string =>
+  createHmac('sha256', env.JWT_SECRET).update(contrasena_hash).digest('hex').slice(0, 32);
+
 /** Firma el JWT de sesión con el mínimo indispensable (JwtPayload del contrato). */
-export const emitirToken = (usuario: UsuarioDTO): string => {
-  const payload: JwtPayload = { sub: usuario.id_usuario, rol: usuario.rol, matricula: usuario.matricula };
+export const emitirToken = (usuario: UsuarioDTO, contrasena_hash: string): string => {
+  const payload: JwtPayload = {
+    sub: usuario.id_usuario,
+    rol: usuario.rol,
+    matricula: usuario.matricula,
+    huella: huellaContrasena(contrasena_hash),
+  };
   return jwt.sign(payload, env.JWT_SECRET, {
     algorithm: ALGORITMO,
     expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'],
@@ -56,7 +69,13 @@ const leerPayload = (token: string): JwtPayload | null => {
     if (typeof decoded === 'string') return null;
     const sub = Number(decoded.sub);
     if (!Number.isInteger(sub) || sub <= 0) return null;
-    return { sub, rol: decoded.rol as Rol, matricula: (decoded.matricula as string | null) ?? null };
+    if (typeof decoded.huella !== 'string') return null;
+    return {
+      sub,
+      rol: decoded.rol as Rol,
+      matricula: (decoded.matricula as string | null) ?? null,
+      huella: decoded.huella,
+    };
   } catch {
     return null; // firma inválida, token mal formado o expirado
   }
@@ -68,8 +87,10 @@ export const requireAuth: RequestHandler = async (req: Request, _res: Response, 
     const payload = typeof token === 'string' && token ? leerPayload(token) : null;
     if (!payload) throw AppError.unauthenticated();
 
-    const usuario = await buscarPorId(payload.sub);
-    if (!usuario || !usuario.activo) throw AppError.unauthenticated();
+    const encontrado = await buscarPorId(payload.sub);
+    if (!encontrado || !encontrado.activo) throw AppError.unauthenticated();
+    const { contrasena_hash, ...usuario } = encontrado;
+    if (payload.huella !== huellaContrasena(contrasena_hash)) throw AppError.unauthenticated();
 
     req.usuario = usuario;
     next();

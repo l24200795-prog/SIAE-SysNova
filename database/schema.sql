@@ -48,6 +48,29 @@ CREATE TABLE IF NOT EXISTS USUARIO (
   )
 ) ENGINE = InnoDB;
 
+-- -----------------------------------------------------------------------------
+-- RECUPERACION_CONTRASENA (SCRUM-16 · PROPUESTA, debe revisarla el responsable de BD).
+--  - codigo_hash: BCrypt del código de 6 dígitos enviado por correo.
+--  - token_hash:  SHA-256 del token que se entrega al verificar el código.
+--  - Nunca se guardan el código ni el token en texto plano. No se borran filas:
+--    al usarse o vencer por un código nuevo solo cambia el estado.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS RECUPERACION_CONTRASENA (
+  id_recuperacion  INT              NOT NULL AUTO_INCREMENT,
+  id_usuario       INT              NOT NULL,
+  codigo_hash      CHAR(60)         NOT NULL,
+  token_hash       CHAR(64)         NULL,
+  estado           ENUM('Pendiente', 'Verificado', 'Usado', 'Invalidado') NOT NULL DEFAULT 'Pendiente',
+  intentos         TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  fecha_expiracion DATETIME         NOT NULL,
+  fecha_creacion   DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  CONSTRAINT PK_recuperacion_contrasena PRIMARY KEY (id_recuperacion),
+  CONSTRAINT UK_recuperacion_token UNIQUE (token_hash),
+  CONSTRAINT FK_recuperacion_usuario FOREIGN KEY (id_usuario) REFERENCES USUARIO (id_usuario),
+  INDEX IX_recuperacion_usuario_fecha (id_usuario, fecha_creacion)
+) ENGINE = InnoDB;
+
 -- =============================================================================
 -- MOD-002 · Catálogo de actividades (SCRUM-24 / SCRUM-29 · SCR-002)
 -- PROPUESTA: columnas alineadas con periodoDtoSchema, aulaDtoSchema,

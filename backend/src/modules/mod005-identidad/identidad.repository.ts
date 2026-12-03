@@ -5,7 +5,7 @@
  * negocio. Todas las consultas son parametrizadas (los "?" se rellenan de
  * forma segura por mysql2), nunca se concatenan valores en el SQL.
  */
-import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { pool } from '../../config/db';
 import type { Rol, UsuarioDTO } from '../../schemas/api.contracts';
 
@@ -86,13 +86,22 @@ export const buscarPorCorreo = async (correo: string): Promise<UsuarioConHash | 
   return rows[0] ? { ...aUsuarioDTO(rows[0]), contrasena_hash: rows[0].contrasena_hash } : null;
 };
 
-/** Busca por id. Lo usa requireAuth para confirmar que la cuenta sigue activa y con el mismo rol. */
-export const buscarPorId = async (id_usuario: number): Promise<UsuarioDTO | null> => {
+/** Busca por id. Lo usa requireAuth para confirmar que la cuenta sigue activa, con el mismo rol y contraseña. */
+export const buscarPorId = async (id_usuario: number): Promise<UsuarioConHash | null> => {
   const [rows] = await pool.execute<UsuarioRow[]>(
-    `SELECT ${COLUMNAS_PUBLICAS} FROM USUARIO WHERE id_usuario = ? LIMIT 1`,
+    `SELECT ${COLUMNAS_PUBLICAS}, contrasena_hash FROM USUARIO WHERE id_usuario = ? LIMIT 1`,
     [id_usuario],
   );
-  return rows[0] ? aUsuarioDTO(rows[0]) : null;
+  return rows[0] ? { ...aUsuarioDTO(rows[0]), contrasena_hash: rows[0].contrasena_hash } : null;
+};
+
+/** Cambia solo el hash (recuperación de contraseña, SCRUM-16), dentro de la transacción del servicio. */
+export const actualizarContrasena = async (
+  conn: PoolConnection,
+  id_usuario: number,
+  contrasena_hash: string,
+): Promise<void> => {
+  await conn.execute('UPDATE USUARIO SET contrasena_hash = ? WHERE id_usuario = ?', [contrasena_hash, id_usuario]);
 };
 
 export interface FiltrosUsuarios {
