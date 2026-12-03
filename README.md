@@ -357,6 +357,7 @@ curl -i -X POST http://localhost:3000/api/v1/auth/registro \
 - Respuestas: `401` correo o contraseña incorrectos (no revela si la cuenta existe) · `403` cuenta desactivada · `429` tras 5 contraseñas incorrectas en 15 min (bloqueo en memoria del proceso).
 - Paneles por rol: `/admin`, `/alumno`, `/docente`, `/personal`. El backend aplica `requireAuth` + `requireRole` (401/403); las guardas de React son solo UX.
 - `GET/POST /api/v1/usuarios` (solo Administrador): único camino para crear Docente, Personal o Administrador.
+- `PATCH /api/v1/usuarios/:id` y `PATCH /api/v1/usuarios/:id/estado` (solo Administrador, SCRUM-17): editan nombre, correo institucional y rol, y dan de baja o reactivan la cuenta (baja lógica, RN-007). La matrícula es inmutable, así que el rol Alumno no se asigna ni se quita; un administrador no puede quitarse su rol ni darse de baja. La baja cierra la sesión abierta de inmediato.
 
 **Administrador inicial** (una sola vez por base de datos):
 

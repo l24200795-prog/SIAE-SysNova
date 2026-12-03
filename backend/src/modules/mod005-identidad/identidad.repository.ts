@@ -148,3 +148,41 @@ export const listarUsuarios = async (
     total: Number(conteo[0]?.total ?? 0),
   };
 };
+
+/* ---- Edición y baja lógica de cuentas (SCRUM-17) ----------------------------- */
+
+/** Lee y BLOQUEA la cuenta dentro de la transacción del servicio. */
+export const bloquearUsuarioPorId = async (conn: PoolConnection, id_usuario: number): Promise<UsuarioDTO | null> => {
+  const [rows] = await conn.execute<UsuarioRow[]>(
+    `SELECT ${COLUMNAS_PUBLICAS} FROM USUARIO WHERE id_usuario = ? FOR UPDATE`,
+    [id_usuario],
+  );
+  return rows[0] ? aUsuarioDTO(rows[0]) : null;
+};
+
+/** ¿Otra cuenta ya usa ese correo? */
+export const correoEnUso = async (conn: PoolConnection, correo: string, excepto: number): Promise<boolean> => {
+  const [rows] = await conn.execute<RowDataPacket[]>(
+    'SELECT 1 FROM USUARIO WHERE correo = ? AND id_usuario <> ? LIMIT 1',
+    [correo, excepto],
+  );
+  return rows.length > 0;
+};
+
+/** Nombre, correo y rol. La matrícula NO se toca nunca (RN-002). */
+export const actualizarDatosUsuario = async (
+  conn: PoolConnection,
+  u: Pick<UsuarioDTO, 'id_usuario' | 'nombre' | 'correo' | 'rol'>,
+): Promise<void> => {
+  await conn.execute('UPDATE USUARIO SET nombre = ?, correo = ?, rol = ? WHERE id_usuario = ?', [
+    u.nombre,
+    u.correo,
+    u.rol,
+    u.id_usuario,
+  ]);
+};
+
+/** Baja o reactivación lógica (RN-007): nunca DELETE. */
+export const actualizarActivo = async (conn: PoolConnection, id_usuario: number, activo: boolean): Promise<void> => {
+  await conn.execute('UPDATE USUARIO SET activo = ? WHERE id_usuario = ?', [activo, id_usuario]);
+};
