@@ -1,9 +1,16 @@
 /**
- * MOD-003 · Evaluador — Búsqueda de expediente en ventanilla (SCRUM-27).
- * Solo lectura: los créditos se cuentan, nunca se escriben (RN-004).
+ * MOD-003 · Evaluador — Expediente del alumno.
+ *   - Ventanilla (SCRUM-27): Administrador y Personal buscan por número de control.
+ *   - Autoconsulta (SCRUM-32): el alumno ve el SUYO; la matrícula sale del JWT (RN-006).
+ * Solo lectura: los créditos se cuentan, nunca se escriben (RN-004). "Liberado"
+ * = acreditados >= PARAMETRO_SISTEMA.creditos_requeridos (SCRUM-36).
  */
+import { pool } from '../../config/db';
 import type { ExpedienteVentanillaDTO } from '../../schemas/api.contracts';
 import { AppError } from '../../types/http.types';
+import { aResumen } from './constancias.service';
+import { buscarConstanciaDeAlumno } from './constancias.repository';
+import { leerParametrosCredito } from './creditos.repository';
 import { leerExpediente } from './expedientes.repository';
 
 /** Texto exacto de CA-003-2. */
@@ -32,6 +39,13 @@ export const consultarExpediente = async (matricula: string): Promise<Expediente
         ],
   );
 
+  // RN-003: solo cuenta el dictamen 'Acreditado'.
+  const creditos_acumulados = historial.filter((h) => h.estatus_credito === 'Acreditado').length;
+  const [{ creditos_requeridos }, constancia] = await Promise.all([
+    leerParametrosCredito(),
+    buscarConstanciaDeAlumno(pool, alumno.id_usuario),
+  ]);
+
   return {
     alumno: {
       id_usuario: alumno.id_usuario,
@@ -40,8 +54,10 @@ export const consultarExpediente = async (matricula: string): Promise<Expediente
       correo: alumno.correo,
       activo: Boolean(alumno.activo),
     },
-    // RN-003: solo cuenta el dictamen 'Acreditado'.
-    creditos_acumulados: historial.filter((h) => h.estatus_credito === 'Acreditado').length,
+    creditos_acumulados,
+    creditos_requeridos,
+    liberado: creditos_acumulados >= creditos_requeridos,
+    constancia: constancia ? aResumen(constancia) : null,
     historial,
   };
 };

@@ -15,6 +15,8 @@ const envSchema = z.object({
 
   /** Orígenes permitidos para CORS, separados por coma (ej. https://siae.itpachuca.edu.mx). */
   CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
+  /** URL pública del frontend; el QR de las constancias apunta a <PUBLIC_APP_URL>/verificar/... (SCRUM-38). */
+  PUBLIC_APP_URL: z.string().url().default('http://localhost:5173'),
 
   /** Dominio institucional aceptado en el correo de inicio de sesión (Tabla 40). */
   CORREO_DOMINIO_INSTITUCIONAL: z.string().min(3).default('pachuca.tecnm.mx'),
@@ -35,16 +37,18 @@ const envSchema = z.object({
 
   BCRYPT_COST: z.coerce.number().int().min(10, 'BCrypt requiere costo >= 10 (CA-008-1)').default(12),
 
-  // SMTP (Nodemailer)
-  SMTP_HOST: z.string().default(''),
+  // SMTP (Nodemailer · código de recuperación, SCRUM-16). Sin host, usuario o
+  // contraseña el servidor arranca, pero POST /auth/forgot-password responde 503.
+  SMTP_HOST: z.string().trim().default(''),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_SECURE: z
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
-  SMTP_USER: z.string().default(''),
-  SMTP_PASSWORD: z.string().default(''),
-  SMTP_FROM: z.string().default('SIAE ITP <no-reply@pachuca.tecnm.mx>'),
+  SMTP_USER: z.string().trim().default(''),
+  SMTP_PASSWORD: z.string().trim().default(''),
+  /** Vacío: se usa SMTP_USER como remitente. */
+  SMTP_FROM: z.string().trim().default(''),
 
   UPLOADS_DIR: z.string().default('uploads'),
 

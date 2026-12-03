@@ -3,7 +3,7 @@
  * backend responde 403 a cualquier otro rol aunque se llame desde el navegador.
  */
 import type { Rol, UsuarioDTO } from './auth';
-import { apiGet, apiPost } from './client';
+import { apiGet, apiPatch, apiPost } from './client';
 
 export interface CrearUsuarioRequest {
   nombre: string;
@@ -19,3 +19,13 @@ export const listarUsuarios = (): Promise<UsuarioDTO[]> => apiGet<UsuarioDTO[]>(
 /** POST /usuarios → 201 con el usuario creado. */
 export const crearUsuario = (datos: CrearUsuarioRequest): Promise<UsuarioDTO> =>
   apiPost<UsuarioDTO>('/usuarios', datos);
+
+/** PATCH /usuarios/:id → edita nombre, correo o rol. La matrícula es inmutable (RN-002). */
+export const actualizarUsuario = (
+  id_usuario: number,
+  cambios: Partial<Pick<UsuarioDTO, 'nombre' | 'correo' | 'rol'>>,
+): Promise<UsuarioDTO> => apiPatch<UsuarioDTO>(`/usuarios/${id_usuario}`, cambios);
+
+/** PATCH /usuarios/:id/estado → baja o reactivación lógica (RN-007). */
+export const cambiarEstadoUsuario = (id_usuario: number, activo: boolean): Promise<UsuarioDTO> =>
+  apiPatch<UsuarioDTO>(`/usuarios/${id_usuario}/estado`, { activo });

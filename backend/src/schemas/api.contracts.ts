@@ -216,11 +216,23 @@ export const buildRegistroSchema = (dominioInstitucional: string) =>
     .strict();
 export type RegistroRequest = z.infer<ReturnType<typeof buildRegistroSchema>>;
 
-/** POST /api/v1/auth/recuperar · Respuesta siempre 200 genérica (no revela si el correo existe). */
+/** POST /api/v1/auth/forgot-password · Respuesta siempre 200 genérica (no revela si el correo existe). */
 export const solicitarRecuperacionSchema = z.object({ correo: correoSchema }).strict();
 export type SolicitarRecuperacionRequest = z.infer<typeof solicitarRecuperacionSchema>;
 
-/** POST /api/v1/auth/restablecer */
+/** POST /api/v1/auth/verify-reset-code · Devuelve el token de un solo uso (PROPUESTA SCRUM-16). */
+export const verificarCodigoSchema = z
+  .object({
+    correo: correoSchema,
+    codigo: z
+      .string({ required_error: 'El código es obligatorio' })
+      .trim()
+      .regex(/^\d{6}$/, 'El código debe tener 6 dígitos'),
+  })
+  .strict();
+export type VerificarCodigoRequest = z.infer<typeof verificarCodigoSchema>;
+
+/** POST /api/v1/auth/reset-password */
 export const restablecerContrasenaSchema = z
   .object({
     token: z.string().min(32, 'Token inválido').max(512, 'Token inválido'),
@@ -319,6 +331,7 @@ export interface JwtPayload {
   sub: number; // id_usuario
   rol: Rol;
   matricula: string | null;
+  huella: string; // cambia con la contraseña: invalida las sesiones anteriores (PROPUESTA SCRUM-16)
 }
 
 /* ============================================================================
@@ -722,6 +735,35 @@ export const avanceDtoSchema = z.object({
 export type AvanceDTO = z.infer<typeof avanceDtoSchema>;
 
 /**
+ * GET /api/v1/actividades/:id/avance (SCRUM-34) · Administrador, Personal o docente
+ * responsable. Alumnos del taller (sin bajas) con su avance, para la pantalla de captura.
+ */
+export const avanceGrupoItemDtoSchema = avanceDtoSchema.extend({
+  matricula: z.string(),
+  nombre: z.string(),
+  estado: estadoInscripcionSchema,
+});
+export type AvanceGrupoItemDTO = z.infer<typeof avanceGrupoItemDtoSchema>;
+
+/** Respuesta de POST /inscripciones/:id/evaluar: dictamen + saldo del alumno (SCRUM-35/36). */
+export const evaluacionDtoSchema = z.object({
+  avance: avanceDtoSchema,
+  asistencia_minima: z.number(),
+  creditos_acumulados: z.number().int(),
+  creditos_requeridos: z.number().int(),
+  liberado: z.boolean(),
+});
+export type EvaluacionDTO = z.infer<typeof evaluacionDtoSchema>;
+
+/** Constancia ya emitida, tal como se muestra en el expediente. */
+export const constanciaResumenDtoSchema = z.object({
+  folio: z.string(),
+  fecha_emision: z.string(),
+  url_pdf: z.string(),
+});
+export type ConstanciaResumenDTO = z.infer<typeof constanciaResumenDtoSchema>;
+
+/**
  * GET /api/v1/expedientes/:matricula (Personal/Admin · búsqueda en ventanilla < 7.0 s, RNF-001)
  * GET /api/v1/expedientes/me          (Alumno · su matrícula sale del JWT, RN-006 / CA-007-2)
  */
@@ -743,17 +785,17 @@ export const expedienteDtoSchema = z.object({
   /** Leído de PARAMETRO_SISTEMA (plan de estudios). */
   creditos_requeridos: z.number().int(),
   liberado: z.boolean(),
+  /** null = aún no se emite (SCRUM-37). */
+  constancia: constanciaResumenDtoSchema.nullable(),
   historial: z.array(historialItemDtoSchema),
 });
 export type ExpedienteDTO = z.infer<typeof expedienteDtoSchema>;
 
 /**
- * Respuesta de GET /expedientes/:matricula (SCRUM-27 · PROPUESTA): expediente
- * con los estados que muestra la ventanilla. creditos_requeridos y liberado se
- * agregan con SCRUM-36, cuando PARAMETRO_SISTEMA tenga ese límite.
+ * Respuesta de GET /expedientes/:matricula (SCRUM-27): expediente con los
+ * estados que muestra la ventanilla.
  */
 export const expedienteVentanillaDtoSchema = expedienteDtoSchema
-  .omit({ creditos_requeridos: true, liberado: true })
   .extend({
     alumno: expedienteDtoSchema.shape.alumno.extend({ activo: z.boolean() }),
     historial: z.array(
@@ -791,6 +833,9 @@ export const folioSchema = z
 export const generarConstanciaParamsSchema = z.object({ id_alumno: idSchema }).strict();
 /** .default({}) porque sin Content-Type JSON Express deja req.body como undefined. */
 export const generarConstanciaBodySchema = z.object({}).strict().default({});
+
+/** GET /api/v1/evaluador/constancias/:folio/pdf (staff o el alumno dueño). */
+export const constanciaPdfParamsSchema = z.object({ folio: folioSchema }).strict();
 
 export const constanciaDtoSchema = z.object({
   folio: z.string(),
@@ -895,8 +940,9 @@ export const API_ROUTES = [
   { method: 'POST', path: '/api/v1/auth/registro', modulo: 'MOD-005', ticket: 'SCRUM-11', roles: 'public', body: 'buildRegistroSchema', descripcion: 'Autorregistro de Alumno con correo institucional y matrícula (BCrypt). 201 · 400 · 409' },
   { method: 'POST', path: '/api/v1/auth/logout', modulo: 'MOD-005', ticket: 'SCRUM-15', roles: 'authenticated', descripcion: 'Cierra sesión y limpia la cookie' },
   { method: 'GET', path: '/api/v1/auth/me', modulo: 'MOD-005', ticket: 'SCRUM-15', roles: 'authenticated', descripcion: 'Sesión actual (SesionDTO)' },
-  { method: 'POST', path: '/api/v1/auth/recuperar', modulo: 'MOD-005', ticket: 'SCRUM-16', roles: 'public', body: 'solicitarRecuperacionSchema', descripcion: 'Envía enlace de recuperación por SMTP' },
-  { method: 'POST', path: '/api/v1/auth/restablecer', modulo: 'MOD-005', ticket: 'SCRUM-16', roles: 'public', body: 'restablecerContrasenaSchema', descripcion: 'Restablece contraseña con token' },
+  { method: 'POST', path: '/api/v1/auth/forgot-password', modulo: 'MOD-005', ticket: 'SCRUM-16', roles: 'public', body: 'solicitarRecuperacionSchema', descripcion: 'Envía el código de recuperación por correo (SMTP); respuesta genérica (PROPUESTA)' },
+  { method: 'POST', path: '/api/v1/auth/verify-reset-code', modulo: 'MOD-005', ticket: 'SCRUM-16', roles: 'public', body: 'verificarCodigoSchema', descripcion: 'Verifica el código y emite un token de un solo uso (PROPUESTA)' },
+  { method: 'POST', path: '/api/v1/auth/reset-password', modulo: 'MOD-005', ticket: 'SCRUM-16', roles: 'public', body: 'restablecerContrasenaSchema', descripcion: 'Restablece la contraseña con el token (PROPUESTA)' },
   { method: 'GET', path: '/api/v1/usuarios', modulo: 'MOD-005', ticket: 'SCRUM-17', roles: ['Administrador'], descripcion: 'Lista usuarios' },
   { method: 'POST', path: '/api/v1/usuarios', modulo: 'MOD-005', ticket: 'SCRUM-17', roles: ['Administrador'], body: 'crearUsuarioSchema', descripcion: 'Alta de usuario (BCrypt costo >= 10)' },
   { method: 'PATCH', path: '/api/v1/usuarios/:id', modulo: 'MOD-005', ticket: 'SCRUM-17', roles: ['Administrador'], body: 'actualizarUsuarioSchema', descripcion: 'Edita usuario (matrícula inmutable)' },
@@ -935,8 +981,10 @@ export const API_ROUTES = [
 
   // MOD-003 Evaluador
   { method: 'PUT', path: '/api/v1/inscripciones/:id/avance', modulo: 'MOD-003', ticket: 'SCRUM-34', roles: ['Administrador', 'Personal', 'Docente'], propiedad: true, body: 'registrarAvanceSchema', descripcion: 'Captura asistencia/evidencia; Docente solo en sus talleres asignados. No cambia estatus_credito' },
+  { method: 'GET', path: '/api/v1/actividades/:id/avance', modulo: 'MOD-003', ticket: 'SCRUM-34', roles: ['Administrador', 'Personal', 'Docente'], propiedad: true, descripcion: 'Alumnos del taller con su avance; Docente solo en sus talleres' },
   { method: 'POST', path: '/api/v1/inscripciones/:id/evaluar', modulo: 'MOD-003', ticket: 'SCRUM-35', roles: STAFF, body: 'evaluarInscripcionSchema', descripcion: 'Evaluación oficial: el motor calcula estatus_credito y saldo (RN-003, RN-004)' },
   { method: 'POST', path: '/api/v1/evaluador/constancias/:id_alumno', modulo: 'MOD-003', ticket: 'SCRUM-37', roles: STAFF, body: 'generarConstanciaBodySchema', descripcion: 'Genera constancia PDF con folio consecutivo y QR (RN-005)' },
+  { method: 'GET', path: '/api/v1/evaluador/constancias/:folio/pdf', modulo: 'MOD-003', ticket: 'SCRUM-37', roles: 'authenticated', propiedad: true, descripcion: 'PDF de la constancia; staff o el alumno dueño (anti-IDOR)' },
   { method: 'GET', path: '/api/v1/public/constancias/verificar/:folio', modulo: 'MOD-003', ticket: 'SCRUM-38', roles: 'public', descripcion: 'Verificación pública del QR; requiere ?h=<hash>' },
   { method: 'GET', path: '/api/v1/expedientes/me', modulo: 'MOD-003', ticket: 'SCRUM-32', roles: ['Alumno'], descripcion: 'Autoconsulta de créditos (anti-IDOR)' },
   { method: 'GET', path: '/api/v1/expedientes/:matricula', modulo: 'MOD-003', ticket: 'SCRUM-27', roles: STAFF, descripcion: 'Búsqueda en ventanilla (< 7.0 s); 404 si no existe' },

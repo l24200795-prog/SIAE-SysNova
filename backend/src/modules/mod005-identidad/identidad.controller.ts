@@ -9,6 +9,8 @@ import type { NextFunction, Request, Response } from 'express';
 import { env } from '../../config/env';
 import { emitirToken, opcionesCookie } from '../../middlewares/auth.middleware';
 import type {
+  ActualizarUsuarioRequest,
+  CambiarEstadoUsuarioRequest,
   CrearUsuarioRequest,
   LoginRequest,
   RegistroRequest,
@@ -17,6 +19,7 @@ import type {
 } from '../../schemas/api.contracts';
 import { AppError, ok } from '../../types/http.types';
 import type { FiltrosUsuarios } from './identidad.repository';
+import { actualizarUsuario, cambiarEstadoUsuario } from './cuentas.service';
 import { crearUsuario, iniciarSesion, listarUsuarios, registrarAlumno } from './identidad.service';
 
 /**
@@ -38,8 +41,8 @@ export const registrar = async (req: Request, res: Response, next: NextFunction)
 /** POST /api/v1/auth/login → 200 con SesionDTO + Set-Cookie HttpOnly con el JWT. */
 export const login = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const usuario = await iniciarSesion(req.body as LoginRequest);
-    const token = emitirToken(usuario);
+    const { contrasena_hash, ...usuario } = await iniciarSesion(req.body as LoginRequest);
+    const token = emitirToken(usuario, contrasena_hash);
     res.cookie(env.COOKIE_NAME, token, opcionesCookie(token));
     res.status(200).json(ok(aSesion(usuario)));
   } catch (err) {
@@ -78,6 +81,29 @@ export const crear = async (req: Request, res: Response, next: NextFunction): Pr
   try {
     const usuario = await crearUsuario(req.body as CrearUsuarioRequest);
     res.status(201).json(ok(usuario));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** PATCH /api/v1/usuarios/:id (Administrador) → UsuarioDTO editado (SCRUM-17). */
+export const editar = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (!req.usuario) throw AppError.unauthenticated();
+    const { id } = req.params as unknown as { id: number };
+    res.status(200).json(ok(await actualizarUsuario(req.usuario, id, req.body as ActualizarUsuarioRequest)));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** PATCH /api/v1/usuarios/:id/estado (Administrador) → baja o reactivación lógica (SCRUM-17, RN-007). */
+export const cambiarEstado = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (!req.usuario) throw AppError.unauthenticated();
+    const { id } = req.params as unknown as { id: number };
+    const { activo } = req.body as CambiarEstadoUsuarioRequest;
+    res.status(200).json(ok(await cambiarEstadoUsuario(req.usuario, id, activo)));
   } catch (err) {
     next(err);
   }

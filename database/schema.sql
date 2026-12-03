@@ -48,6 +48,29 @@ CREATE TABLE IF NOT EXISTS USUARIO (
   )
 ) ENGINE = InnoDB;
 
+-- -----------------------------------------------------------------------------
+-- RECUPERACION_CONTRASENA (SCRUM-16 · PROPUESTA, debe revisarla el responsable de BD).
+--  - codigo_hash: BCrypt del código de 6 dígitos enviado por correo.
+--  - token_hash:  SHA-256 del token que se entrega al verificar el código.
+--  - Nunca se guardan el código ni el token en texto plano. No se borran filas:
+--    al usarse o vencer por un código nuevo solo cambia el estado.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS RECUPERACION_CONTRASENA (
+  id_recuperacion  INT              NOT NULL AUTO_INCREMENT,
+  id_usuario       INT              NOT NULL,
+  codigo_hash      CHAR(60)         NOT NULL,
+  token_hash       CHAR(64)         NULL,
+  estado           ENUM('Pendiente', 'Verificado', 'Usado', 'Invalidado') NOT NULL DEFAULT 'Pendiente',
+  intentos         TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  fecha_expiracion DATETIME         NOT NULL,
+  fecha_creacion   DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  CONSTRAINT PK_recuperacion_contrasena PRIMARY KEY (id_recuperacion),
+  CONSTRAINT UK_recuperacion_token UNIQUE (token_hash),
+  CONSTRAINT FK_recuperacion_usuario FOREIGN KEY (id_usuario) REFERENCES USUARIO (id_usuario),
+  INDEX IX_recuperacion_usuario_fecha (id_usuario, fecha_creacion)
+) ENGINE = InnoDB;
+
 -- =============================================================================
 -- MOD-002 · Catálogo de actividades (SCRUM-24 / SCRUM-29 · SCR-002)
 -- PROPUESTA: columnas alineadas con periodoDtoSchema, aulaDtoSchema,
@@ -217,7 +240,33 @@ INSERT IGNORE INTO PARAMETRO_SISTEMA (clave, valor, descripcion) VALUES
   ('folio_consecutivo',    '1',         'Número consecutivo de la próxima constancia'),
   ('folio_ultimo_emitido', '0',         'Último número de folio emitido (solo lectura)'),
   ('firma_nombre',         'Por definir', 'Nombre de quien firma las constancias'),
-  ('firma_cargo',          'Jefatura del Departamento de Actividades Extraescolares', 'Cargo de quien firma las constancias');
+  ('firma_cargo',          'Jefatura del Departamento de Actividades Extraescolares', 'Cargo de quien firma las constancias'),
+  ('creditos_requeridos',  '2',         'Talleres acreditados que necesita un alumno para quedar Liberado (SCRUM-36)');
+
+-- -----------------------------------------------------------------------------
+-- CONSTANCIA (SCRUM-37 / SCRUM-38 · RN-005). Una por alumno liberado.
+--  - folio: prefijo + consecutivo de PARAMETRO_SISTEMA, asignado dentro de una
+--    transacción con SELECT ... FOR UPDATE (sin huecos ni duplicados).
+--  - codigo_verificacion: valor aleatorio que va en el QR (?h=...). Sin él, la
+--    verificación pública responde 404, así no se pueden enumerar folios.
+--  - creditos_acumulados: foto del expediente al momento de emitir.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS CONSTANCIA (
+  id_constancia       INT          NOT NULL AUTO_INCREMENT,
+  folio               VARCHAR(50)  NOT NULL,
+  id_alumno           INT          NOT NULL,
+  id_emisor           INT          NOT NULL,
+  creditos_acumulados INT          NOT NULL,
+  codigo_verificacion VARCHAR(64)  NOT NULL,
+  fecha_emision       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  CONSTRAINT PK_constancia PRIMARY KEY (id_constancia),
+  CONSTRAINT UK_constancia_folio UNIQUE (folio),
+  CONSTRAINT UK_constancia_alumno UNIQUE (id_alumno),
+  CONSTRAINT FK_constancia_alumno FOREIGN KEY (id_alumno) REFERENCES USUARIO (id_usuario),
+  CONSTRAINT FK_constancia_emisor FOREIGN KEY (id_emisor) REFERENCES USUARIO (id_usuario),
+  CONSTRAINT CK_constancia_creditos CHECK (creditos_acumulados >= 0)
+) ENGINE = InnoDB;
 
 -- -----------------------------------------------------------------------------
 -- Usuario de aplicación con privilegios mínimos (ajusta la contraseña y cópiala

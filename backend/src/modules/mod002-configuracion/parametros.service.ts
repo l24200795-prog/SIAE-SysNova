@@ -9,6 +9,7 @@
  *   folio_consecutivo    entero >= 1 y MAYOR que folio_ultimo_emitido
  *                        (no se puede reutilizar un folio ya emitido, RN-005)
  *   firma_nombre/cargo   texto de 3 a 100 caracteres
+ *   creditos_requeridos  entero 1-20 (talleres acreditados para quedar Liberado, SCRUM-36)
  *   folio_ultimo_emitido solo lectura: lo mueve la emisión de constancias (SCRUM-37)
  */
 import type { ParametroDTO, ParametrosPublicosDTO } from '../../schemas/api.contracts';
@@ -40,6 +41,7 @@ const VALIDADORES: Record<string, Validador> = {
   folio_consecutivo: entero(1, 999_999_999, 'El consecutivo'),
   firma_nombre: texto('El nombre de quien firma'),
   firma_cargo: texto('El cargo de quien firma'),
+  creditos_requeridos: entero(1, 20, 'Los créditos requeridos'),
 };
 
 const SOLO_LECTURA = new Set(['folio_ultimo_emitido']);

@@ -1,22 +1,23 @@
 /**
  * MOD-005 · Identidad — Routers Express (ver app.ts):
- *   identidadRouter → /api/v1/auth      (registro, login, logout, me)
+ *   identidadRouter → /api/v1/auth      (registro, login, logout, me, recuperación)
  *   usuariosRouter  → /api/v1/usuarios  (solo Administrador)
- *
- * Recuperar/restablecer contraseña (SCRUM-16) queda pendiente: requiere SMTP
- * configurado en backend/.env y Nodemailer.
  */
 import { Router } from 'express';
 import { env } from '../../config/env';
 import { requireAuth, requireRole } from '../../middlewares/auth.middleware';
 import { validate } from '../../middlewares/validate.middleware';
 import {
+  actualizarUsuarioSchema,
   buildLoginSchema,
   buildRegistroSchema,
+  cambiarEstadoUsuarioSchema,
   crearUsuarioSchema,
+  idParamsSchema,
   listarUsuariosQuerySchema,
 } from '../../schemas/api.contracts';
-import { crear, listar, login, logout, me, registrar } from './identidad.controller';
+import { cambiarEstado, crear, editar, listar, login, logout, me, registrar } from './identidad.controller';
+import { recuperacionRouter } from './recuperacion.routes';
 
 export const identidadRouter = Router();
 
@@ -32,8 +33,13 @@ identidadRouter.post('/login', validate({ body: buildLoginSchema(env.CORREO_DOMI
 identidadRouter.post('/logout', logout);
 identidadRouter.get('/me', requireAuth, me);
 
+// SCRUM-16: recuperación de contraseña por correo (público).
+identidadRouter.use(recuperacionRouter);
+
 // SCRUM-17: administración de cuentas. El rol se verifica en el SERVIDOR (RBAC).
 export const usuariosRouter = Router();
 usuariosRouter.use(requireAuth, requireRole('Administrador'));
 usuariosRouter.get('/', validate({ query: listarUsuariosQuerySchema }), listar);
 usuariosRouter.post('/', validate({ body: crearUsuarioSchema }), crear);
+usuariosRouter.patch('/:id', validate({ params: idParamsSchema, body: actualizarUsuarioSchema }), editar);
+usuariosRouter.patch('/:id/estado', validate({ params: idParamsSchema, body: cambiarEstadoUsuarioSchema }), cambiarEstado);

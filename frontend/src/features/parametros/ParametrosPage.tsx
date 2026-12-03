@@ -35,6 +35,7 @@ const CLAVES = [
   'folio_consecutivo',
   'firma_nombre',
   'firma_cargo',
+  'creditos_requeridos',
 ] as const;
 type Clave = (typeof CLAVES)[number];
 type Formulario = Record<Clave, string>;
@@ -47,6 +48,7 @@ const VACIO: Formulario = {
   folio_consecutivo: '',
   firma_nombre: '',
   firma_cargo: '',
+  creditos_requeridos: '',
 };
 
 const ETIQUETA: Record<Clave, string> = {
@@ -56,6 +58,7 @@ const ETIQUETA: Record<Clave, string> = {
   folio_consecutivo: 'Consecutivo de la próxima constancia',
   firma_nombre: 'Nombre de quien firma',
   firma_cargo: 'Cargo de quien firma',
+  creditos_requeridos: 'Créditos para liberar',
 };
 
 const enteroEntre = (v: string, min: number, max: number): boolean =>
@@ -73,6 +76,7 @@ const validar = (f: Formulario, ultimoEmitido: number): Errores => {
   }
   if (f.firma_nombre.trim().length < 3) e.firma_nombre = 'Mínimo 3 caracteres';
   if (f.firma_cargo.trim().length < 3) e.firma_cargo = 'Mínimo 3 caracteres';
+  if (!enteroEntre(f.creditos_requeridos, 1, 20)) e.creditos_requeridos = 'Escribe un entero entre 1 y 20';
   return e;
 };
 
@@ -221,6 +225,10 @@ export default function ParametrosPage() {
               <Campo id="p-tamano_maximo_mb" etiqueta={ETIQUETA.tamano_maximo_mb} error={errores.tamano_maximo_mb}
                 ayuda="Límite por archivo en megabytes (1-50).">
                 <ConUnidad unidad="MB">{control('tamano_maximo_mb', { inputMode: 'numeric', maxLength: 2 }, true)}</ConUnidad>
+              </Campo>
+              <Campo id="p-creditos_requeridos" etiqueta={ETIQUETA.creditos_requeridos} error={errores.creditos_requeridos}
+                ayuda="Talleres acreditados que necesita un alumno para quedar Liberado (1-20).">
+                <ConUnidad unidad="talleres">{control('creditos_requeridos', { inputMode: 'numeric', maxLength: 2 }, true)}</ConUnidad>
               </Campo>
             </Seccion>
 

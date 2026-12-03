@@ -6,11 +6,10 @@
  *  2. POST /auth/login → el backend compara con el hash BCrypt y responde con
  *     la sesión; el JWT queda en una cookie HttpOnly.
  *  3. Se redirige al panel del rol (Administrador, Alumno, Docente, Personal).
- *  Errores: 404 cuenta no registrada · 401 contraseña incorrecta ·
+ *  Errores: 401 correo o contraseña incorrectos (no revela si la cuenta existe) ·
  *           403 cuenta desactivada · 429 bloqueo por intentos fallidos.
  *
- * "¿Olvidaste tu contraseña?" lleva a /recuperar-contrasena (SCRUM-16). Por
- * ahora esa pantalla es solo interfaz: el envío por SMTP aún no existe.
+ * "¿Olvidaste tu contraseña?" lleva a /recuperar-contrasena (SCRUM-16).
  */
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -41,7 +40,6 @@ export default function LoginPage() {
   const [verContrasena, setVerContrasena] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState<Aviso>(null);
-  const [noRegistrado, setNoRegistrado] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   const enfocar = (campo?: CampoLogin) => {
@@ -64,7 +62,6 @@ export default function LoginPage() {
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setAviso(null);
-    setNoRegistrado(false);
 
     const errs = validarLogin(form);
     setErrores(errs);
@@ -82,11 +79,9 @@ export default function LoginPage() {
       if (err instanceof ApiError) {
         // El backend nombra el campo "correo"; en pantalla es "identificador".
         const errsServidor: ErroresLogin = {};
-        // 404 (no registrado) ya se explica en el aviso con el enlace a registro.
-        if (err.campos.correo && err.status !== 404) errsServidor.identificador = err.campos.correo;
+        if (err.campos.correo) errsServidor.identificador = err.campos.correo;
         if (err.campos.contrasena) errsServidor.contrasena = err.campos.contrasena;
         setErrores(errsServidor);
-        setNoRegistrado(err.status === 404);
         setAviso({ tipo: 'error', texto: err.message });
         enfocar(ORDEN_CAMPOS.find((c) => errsServidor[c]));
       } else {
@@ -103,16 +98,7 @@ export default function LoginPage() {
       titulo="Iniciar sesión"
       subtitulo="Accede con tu correo institucional o tu usuario."
     >
-      <AvisoFormulario aviso={aviso}>
-        {noRegistrado && (
-          <>
-            {' '}
-            <Link to="/registro" className="font-semibold underline underline-offset-2 hover:no-underline">
-              Crear una cuenta
-            </Link>
-          </>
-        )}
-      </AvisoFormulario>
+      <AvisoFormulario aviso={aviso} />
 
       <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-5">
         <Campo

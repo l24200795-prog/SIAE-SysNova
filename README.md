@@ -56,7 +56,7 @@ SIAE es un **monolito modular**: un solo backend desplegable, organizado en mód
                               │ MySQL 8.0      │      │ Carpeta        │
                               │ InnoDB · 3FN   │      │ uploads/       │
                               └────────────────┘      └───────────────┘
-                                      Nodemailer → SMTP institucional
+                                      Nodemailer → SMTP (Gmail)
 ```
 
 Se ejecuta directamente en Windows: MySQL 8.0 como servicio local, backend y frontend con `npm` (ver [Puesta en marcha](#puesta-en-marcha)).
@@ -82,7 +82,7 @@ Se ejecuta directamente en Windows: MySQL 8.0 como servicio local, backend y fro
 | Autenticación | JWT en cookie `HttpOnly`/`Secure`/`SameSite` · BCrypt (costo >= 10) |
 | Autorización | Middleware RBAC: Administrador, Personal, Docente, Alumno (+ permiso dinámico de promotor RN-008) |
 | Archivos | Multer (PDF, DOCX, JPG, PNG; tamaño máximo desde `PARAMETRO_SISTEMA`) |
-| Correo | Nodemailer vía SMTP |
+| Correo | Nodemailer vía SMTP (Gmail) |
 | Infraestructura | Windows · MySQL 8.0 local · Node.js/npm (sin contenedores) |
 
 ### Paleta institucional (Tailwind)
@@ -148,9 +148,9 @@ modXXX-nombre/
 |---|---|---|
 | **MOD-001 Inscripciones** | Inscripción concurrente con `SELECT ... FOR UPDATE`, baja voluntaria en dos pasos, listas de grupo | SCRUM-30, 31, 28 |
 | **MOD-002 Configuración** | Periodos lectivos, aulas, talleres (baja lógica), `PARAMETRO_SISTEMA` | SCRUM-18, 19, 24, 25 |
-| **MOD-003 Evaluador** | Captura de asistencia/evidencias, motor automático de créditos, estado "Liberado", expedientes | SCRUM-27, 32, 34, 35, 36 |
+| **MOD-003 Evaluador** | Captura de asistencia/evidencias, motor automático de créditos, estado "Liberado", expedientes, constancias con folio y QR | SCRUM-27, 32, 34, 35, 36, 37, 38 |
 | **MOD-004 Materiales** | Repositorio de materiales por taller (Multer) | SCRUM-33 |
-| **MOD-005 Identidad/RBAC** | Login BCrypt + JWT, bloqueo por fuerza bruta, recuperación SMTP, cuentas y roles | SCRUM-15, 16, 17 |
+| **MOD-005 Identidad/RBAC** | Login BCrypt + JWT, bloqueo por fuerza bruta, recuperación de contraseña por correo (SMTP), cuentas y roles | SCRUM-15, 16, 17 |
 
 ---
 
@@ -273,7 +273,11 @@ cmd /c "mysql -u root -p --default-character-set=utf8mb4 siae < database\seed-ca
 cmd /c "mysql -u root -p --default-character-set=utf8mb4 siae < database\seed-inscripciones.sql"
 ```
 
-> Si ya tienes la base `siae` con datos, **no vuelvas a ejecutar** `schema.sql`; solo apunta el backend a ella.
+> Si ya tienes la base `siae` con datos, **no vuelvas a ejecutar** `schema.sql`. Aplica solo la migración (crea `RECUPERACION_CONTRASENA`, `CONSTANCIA` y el parámetro `creditos_requeridos`; se puede ejecutar varias veces):
+>
+> ```powershell
+> cmd /c "mysql -u root -p --default-character-set=utf8mb4 siae < database\migracion-scrum-32-37.sql"
+> ```
 
 ### 4. Conectar el backend con MySQL
 
@@ -289,8 +293,10 @@ Edita `backend\.env`:
 | `DB_NAME` | `siae` |
 | `DB_USER` / `DB_PASSWORD` | el usuario creado en el paso 3 |
 | `JWT_SECRET`, `COOKIE_SECRET` | cadenas aleatorias: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `SMTP_USER` / `SMTP_PASSWORD` | Gmail de SIAE y su [contraseña de aplicación](https://myaccount.google.com/apppasswords) (sin espacios); sin ellas la recuperación de contraseña responde 503 |
 | `UPLOADS_DIR` | `../uploads` (materiales en la carpeta `uploads\materiales` de la raíz) |
 | `SEED_ADMIN_PASSWORD` | contraseña temporal del administrador inicial |
+| `PUBLIC_APP_URL` | URL pública del frontend; el QR de las constancias apunta a `<PUBLIC_APP_URL>/verificar/...` |
 
 ### 5. Iniciar el backend
 
@@ -321,6 +327,10 @@ npm run dev               # http://localhost:5173
 
 El frontend llama a `http://localhost:3000/api/v1` por defecto. Si la API está en otra dirección, crea `frontend\.env` con `VITE_API_URL=...`; si cambias el puerto del frontend, actualiza `CORS_ORIGIN` en `backend\.env`.
 
+### Inicio rápido (doble clic)
+
+Una vez hechos los pasos 1 a 4, haz **doble clic en `iniciar-siae.bat`** (raíz del repo). Abre dos ventanas, *SIAE backend* y *SIAE frontend* (no las cierres mientras usas SIAE), y abre `http://localhost:5173` en cuanto responde. Si SIAE ya estaba encendido, solo abre la página; si faltan `node_modules`, ejecuta `npm install` primero. Para apagarlo, cierra esas dos ventanas.
+
 ### 7. Comprobar que todo funciona
 
 1. `http://localhost:3000/api/health` responde `{"ok":true,...}` (backend arriba).
@@ -348,9 +358,10 @@ curl -i -X POST http://localhost:3000/api/v1/auth/registro \
 
 - `POST /api/v1/auth/login` compara la contraseña con el hash BCrypt y emite el JWT en la cookie `HttpOnly` (`SameSite=Lax`, `Secure` en producción). `GET /auth/me` devuelve la sesión y `POST /auth/logout` la cierra.
 - En la pantalla se puede escribir el correo completo o solo el **usuario** (la parte antes de la `@`, p. ej. `admin.siae` o `l24200824`).
-- Respuestas: `404` cuenta no registrada · `401` contraseña incorrecta · `403` cuenta desactivada · `429` tras 5 contraseñas incorrectas en 15 min (bloqueo en memoria del proceso).
+- Respuestas: `401` correo o contraseña incorrectos (no revela si la cuenta existe) · `403` cuenta desactivada · `429` tras 5 contraseñas incorrectas en 15 min (bloqueo en memoria del proceso).
 - Paneles por rol: `/admin`, `/alumno`, `/docente`, `/personal`. El backend aplica `requireAuth` + `requireRole` (401/403); las guardas de React son solo UX.
 - `GET/POST /api/v1/usuarios` (solo Administrador): único camino para crear Docente, Personal o Administrador.
+- `PATCH /api/v1/usuarios/:id` y `PATCH /api/v1/usuarios/:id/estado` (solo Administrador, SCRUM-17): editan nombre, correo institucional y rol, y dan de baja o reactivan la cuenta (baja lógica, RN-007). La matrícula es inmutable, así que el rol Alumno no se asigna ni se quita; un administrador no puede quitarse su rol ni darse de baja. La baja cierra la sesión abierta de inmediato.
 
 **Administrador inicial** (una sola vez por base de datos):
 
@@ -363,6 +374,56 @@ npm run seed:admin        # crea admin.siae@<CORREO_DOMINIO_INSTITUCIONAL>; si y
 Cambia la contraseña temporal después del primer inicio de sesión.
 
 > Con `NODE_ENV=production` la cookie de sesión es `Secure` y requiere HTTPS (por ejemplo, detrás de un proxy inverso con certificado).
+
+### Recuperación de contraseña (SCRUM-16)
+
+Flujo en `/recuperar-contrasena`: correo → código de 6 dígitos → nueva contraseña.
+
+| Endpoint (público) | Qué hace |
+|---|---|
+| `POST /api/v1/auth/forgot-password` | Envía el código por correo. Respuesta genérica: no revela si la cuenta existe. `503` si falta configurar SMTP |
+| `POST /api/v1/auth/verify-reset-code` | Código correcto → token de un solo uso. `400` si es incorrecto, venció o agotó intentos |
+| `POST /api/v1/auth/reset-password` | Token → nueva contraseña (BCrypt) |
+
+- El código vence en 10 minutos, admite 5 intentos y se guarda solo como hash. Pedir otro anula el anterior (espera de 60 s, máximo 5 por hora).
+- Al cambiar la contraseña se cierran las sesiones abiertas: el JWT lleva una huella de la contraseña.
+- Requiere la tabla `RECUPERACION_CONTRASENA` de `database/schema.sql`.
+- El correo sale del Gmail configurado en `SMTP_USER`; Gmail limita los envíos por día.
+
+### Periodos y aulas (SCRUM-18 · SCRUM-19)
+
+| Endpoint | Rol | Qué hace |
+|---|---|---|
+| `GET /api/v1/periodos` | cualquier sesión | Lista de periodos |
+| `POST /api/v1/periodos` | Administrador | Crea periodo `Programado` |
+| `PATCH /api/v1/periodos/:id` | Administrador | Edita nombre y fechas (no si está `Cerrado`) |
+| `PATCH /api/v1/periodos/:id/estado` | Administrador | `Programado → Activo → Cerrado` (o `Programado → Cerrado`). **Solo un periodo `Activo`** (RN-001, transacción con `FOR UPDATE`) |
+| `GET/POST /api/v1/aulas`, `PATCH /api/v1/aulas/:id` | Administrador, Personal | Catálogo de aulas; nombre único (409) |
+
+Pantallas: `/admin/periodos` y `/aulas`.
+
+### Avance, evaluación y liberación (SCRUM-34 · 35 · 36)
+
+| Endpoint | Rol | Qué hace |
+|---|---|---|
+| `GET /api/v1/actividades/:id/avance` | Admin, Personal, docente responsable | Alumnos del taller con su avance |
+| `PUT /api/v1/inscripciones/:id/avance` | Admin, Personal, docente responsable | Captura `porcentaje_asistencia` y `evidencia_cumplida`. Periodo `Activo`, inscripción `Activa`. No cambia el dictamen |
+| `POST /api/v1/inscripciones/:id/evaluar` | Administrador, Personal | **Motor de créditos**: `Acreditado` ⇔ asistencia ≥ `asistencia_minima` y evidencia cumplida. La inscripción pasa a `Evaluada` (definitivo). Devuelve el saldo y si quedó `liberado` |
+
+- Nadie escribe el saldo (RN-004): se cuenta siempre a partir de los dictámenes `Acreditado`.
+- **Liberado** = acreditados ≥ `creditos_requeridos` (`PARAMETRO_SISTEMA`, editable en `/admin/parametros`).
+- Pantalla: detalle del taller (`/catalogo/:id`) → sección *Avance y evaluación*. El docente entra desde `/docente/talleres`.
+
+### Mis créditos y constancias (SCRUM-32 · 37 · 38)
+
+| Endpoint | Rol | Qué hace |
+|---|---|---|
+| `GET /api/v1/expedientes/me` | Alumno | Su expediente; la matrícula sale del JWT (RN-006) |
+| `POST /api/v1/evaluador/constancias/:id_alumno` | Administrador, Personal | Emite la constancia si el alumno está liberado (409 si no). Folio `PREFIJO-000123` tomado con `FOR UPDATE` de `PARAMETRO_SISTEMA` (RN-005). Si ya tenía, devuelve la misma |
+| `GET /api/v1/evaluador/constancias/:folio/pdf` | staff o el alumno dueño | PDF generado al momento (pdfkit) con QR (qrcode) |
+| `GET /api/v1/public/constancias/verificar/:folio?h=` | público | Verifica el QR. Sin el código `h` correcto → 404 (no se pueden enumerar folios) |
+
+Pantallas: `/alumno/creditos` (alumno), `/expedientes` → *Emitir constancia* (ventanilla) y `/verificar/:folio` (pública, destino del QR).
 
 ---
 

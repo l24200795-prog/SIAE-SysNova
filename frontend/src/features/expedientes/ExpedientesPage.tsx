@@ -1,5 +1,8 @@
 /**
  * Búsqueda de expediente en ventanilla (SCRUM-27). Administrador y Personal.
+ * Muestra si el alumno está "Liberado" (SCRUM-36) y permite emitir y descargar
+ * su constancia con folio y QR (SCRUM-37). El componente Expediente también lo
+ * usa "Mis créditos" del alumno (SCRUM-32), sin el botón de emitir.
  *
  * El número de control se valida aquí antes de llamar a la API. El campo no
  * recorta lo escrito: un número con dígitos de más se rechaza en vez de
@@ -8,9 +11,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';
+import { descargarConstancia, emitirConstancia } from '../../api/evaluador';
 import { buscarExpediente, type ExpedienteDTO } from '../../api/expedientes';
 import { INICIO_POR_ROL, useSesion } from '../../auth/SesionContext';
-import { AvisoFormulario, CLASE_BOTON_PRIMARIO, Campo, Spinner, ariaProps, claseControl } from '../../components/formulario';
+import { AvisoFormulario, CLASE_BOTON_PRIMARIO, Campo, Spinner, ariaProps, claseControl, type Aviso } from '../../components/formulario';
 import { COLOR_ESTADO as COLOR_TALLER } from '../catalogo/CatalogoPage';
 import { COLOR_CREDITO, COLOR_ESTADO as COLOR_INSCRIPCION, Insignia } from '../inscripciones/MisInscripcionesPage';
 import PanelLayout from '../panel/PanelLayout';
@@ -24,7 +28,84 @@ type Resultado =
   | { tipo: 'error'; mensaje: string }
   | null;
 
-function Expediente({ datos }: { datos: ExpedienteDTO }) {
+/** Créditos, estado "Liberado" y constancia. `puedeEmitir` = ventanilla (Administrador y Personal). */
+function Liberacion({ datos, puedeEmitir, onEmitida }: { datos: ExpedienteDTO; puedeEmitir: boolean; onEmitida?: () => void }) {
+  const { creditos_acumulados, creditos_requeridos, liberado, constancia } = datos;
+  const [aviso, setAviso] = useState<Aviso>(null);
+  const [trabajando, setTrabajando] = useState(false);
+  const avance = Math.min(100, Math.round((creditos_acumulados / Math.max(1, creditos_requeridos)) * 100));
+
+  const accion = async (fn: () => Promise<unknown>, exito: string | null) => {
+    setTrabajando(true);
+    setAviso(null);
+    try {
+      await fn();
+      if (exito) setAviso({ tipo: 'exito', texto: exito });
+    } catch (err) {
+      setAviso({ tipo: 'error', texto: err instanceof ApiError ? err.message : 'No se pudo completar la acción.' });
+    } finally {
+      setTrabajando(false);
+    }
+  };
+
+  const emitir = async () => {
+    await emitirConstancia(datos.alumno.id_usuario);
+    onEmitida?.();
+  };
+
+  return (
+    <section className="rounded-2xl border border-slate-200/80 bg-superficie p-5 shadow-sm sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-semibold text-texto">Créditos complementarios</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            {liberado
+              ? 'Cumple con los créditos requeridos.'
+              : `Faltan ${creditos_requeridos - creditos_acumulados} de ${creditos_requeridos} talleres acreditados.`}
+          </p>
+        </div>
+        <span className={`rounded-full px-3 py-1 text-sm font-semibold ${liberado ? 'bg-exito/10 text-exito' : 'bg-slate-100 text-slate-600'}`}>
+          {liberado ? 'Liberado' : 'En curso'}
+        </span>
+      </div>
+
+      <div className="mt-4" role="progressbar" aria-valuemin={0} aria-valuemax={creditos_requeridos}
+        aria-valuenow={creditos_acumulados} aria-label="Créditos acumulados">
+        <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+          <div className={`h-full rounded-full transition-all ${liberado ? 'bg-exito' : 'bg-primario'}`} style={{ width: `${avance}%` }} />
+        </div>
+        <p className="mt-1.5 text-xs text-slate-500">{creditos_acumulados} de {creditos_requeridos} créditos</p>
+      </div>
+
+      <div className="mt-5">
+        <AvisoFormulario aviso={aviso} />
+        {constancia ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-fondo px-4 py-3">
+            <div className="text-sm">
+              <p className="font-medium text-texto">Constancia <span className="font-mono">{constancia.folio}</span></p>
+              <p className="text-xs text-slate-500">Emitida el {fecha(constancia.fecha_emision)}</p>
+            </div>
+            <button type="button" disabled={trabajando} onClick={() => void accion(() => descargarConstancia(constancia.folio), null)}
+              className="flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-primario/40 hover:text-primario disabled:opacity-60">
+              {trabajando && <Spinner className="h-4 w-4" />}
+              Descargar PDF
+            </button>
+          </div>
+        ) : liberado && puedeEmitir ? (
+          <button type="button" disabled={trabajando} onClick={() => void accion(emitir, 'Constancia emitida con folio consecutivo.')}
+            className={`${CLASE_BOTON_PRIMARIO} sm:w-64`}>
+            {trabajando && <Spinner />}
+            Emitir constancia
+          </button>
+        ) : liberado ? (
+          <p className="text-sm text-slate-600">Tu constancia aún no se emite. Solicítala en el Departamento de Actividades Extraescolares.</p>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+export function Expediente({ datos, puedeEmitir = false, onEmitida }: { datos: ExpedienteDTO; puedeEmitir?: boolean; onEmitida?: () => void }) {
   const { alumno, creditos_acumulados, historial } = datos;
   return (
     <div className="animate-aparecer space-y-6">
@@ -46,6 +127,8 @@ function Expediente({ datos }: { datos: ExpedienteDTO }) {
           <p className="text-xs font-medium text-slate-600">Créditos acumulados</p>
         </div>
       </section>
+
+      <Liberacion datos={datos} puedeEmitir={puedeEmitir} onEmitida={onEmitida} />
 
       <section className="rounded-2xl border border-slate-200/80 bg-superficie shadow-sm">
         <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 px-5 py-4 sm:px-6">
@@ -151,7 +234,19 @@ export default function ExpedientesPage() {
           <span className="text-sm">Buscando expediente…</span>
         </div>
       )}
-      {resultado?.tipo === 'expediente' && <Expediente datos={resultado.datos} />}
+      {resultado?.tipo === 'expediente' && (
+        <Expediente
+          datos={resultado.datos}
+          puedeEmitir
+          onEmitida={() => {
+            const matricula = resultado.datos.alumno.matricula;
+            if (!matricula) return;
+            buscarExpediente(matricula)
+              .then((datos) => setResultado({ tipo: 'expediente', datos }))
+              .catch(() => undefined);
+          }}
+        />
+      )}
       {resultado?.tipo === 'error' && <AvisoFormulario aviso={{ tipo: 'error', texto: resultado.mensaje }} />}
       {resultado?.tipo === 'no-localizado' && (
         <section className="animate-aparecer rounded-2xl border border-slate-200/80 bg-superficie px-6 py-10 text-center shadow-sm">

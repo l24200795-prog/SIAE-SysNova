@@ -1,22 +1,18 @@
 /**
- * Recuperación de contraseña · paso 1: solicitar con el correo institucional
- * (SCRUM-16 / HU-008B).
+ * Recuperación de contraseña por correo (SCRUM-16 / HU-008B).
  *
- * Estado actual: solo interfaz. El envío de correo, el código de verificación
- * y SMTP los desarrollará otro integrante del equipo. Por eso, al continuar,
- * NO se llama a la API ni se afirma que se envió algo: se explica que el
- * código llegará al correo institucional en una próxima actualización.
+ * Flujo (todo en /recuperar-contrasena):
+ *  1. Correo institucional  → POST /auth/forgot-password (respuesta genérica:
+ *     no dice si la cuenta existe).
+ *  2. Código de 6 dígitos   → POST /auth/verify-reset-code → token.
+ *  3. Nueva contraseña      → POST /auth/reset-password.
+ *  4. Confirmación y regreso al login.
  *
- * Para conectarlo cuando exista POST /auth/recuperar:
- *  1. Cambiar RECUPERACION_DISPONIBLE a true.
- *  2. solicitarRecuperacion() (api/auth.ts) ya envía { correo } según
- *     solicitarRecuperacionSchema del contrato.
- *  3. Ajustar el texto de la pantalla de confirmación y, si aplica, navegar
- *     a la pantalla donde se escriba el código de verificación.
+ * El token vive solo en memoria: al recargar la página se empieza de nuevo.
  */
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { solicitarRecuperacion } from '../../api/auth';
+import { restablecerContrasena, solicitarRecuperacion, verificarCodigo } from '../../api/auth';
 import { ApiError } from '../../api/client';
 import AuthLayout from '../../components/AuthLayout';
 import {
@@ -29,174 +25,307 @@ import {
   type Aviso,
 } from '../../components/formulario';
 import { aCorreo, validarCampoLogin } from '../login/validarLogin';
-import { DOMINIO_INSTITUCIONAL } from '../registro/validarRegistro';
+import { DOMINIO_INSTITUCIONAL, validarCampo, type RegistroForm } from '../registro/validarRegistro';
 
-/** false mientras no exista el envío de correos en el backend. */
-const RECUPERACION_DISPONIBLE = false;
+type Paso = 'correo' | 'codigo' | 'contrasena' | 'exito';
+type Campos = 'correo' | 'codigo' | 'contrasena' | 'confirmacion';
+type Errores = Partial<Record<Campos, string>>;
+
+/** Misma espera que aplica el backend entre un código y otro. */
+const ESPERA_REENVIO_S = 60;
 
 const CLASE_ENLACE =
-  'font-semibold text-primario underline-offset-4 transition hover:text-institucional hover:underline';
+  'font-semibold text-primario underline-offset-4 transition hover:text-institucional hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline';
+
+const TITULOS: Record<Paso, { titulo: string; subtitulo: string }> = {
+  correo: {
+    titulo: 'Recuperar contraseña',
+    subtitulo: 'Escribe tu correo institucional y te enviaremos un código.',
+  },
+  codigo: { titulo: 'Escribe el código', subtitulo: 'Tiene 6 dígitos y vence en 10 minutos.' },
+  contrasena: { titulo: 'Nueva contraseña', subtitulo: 'Elige la contraseña con la que entrarás a SIAE.' },
+  exito: { titulo: 'Contraseña actualizada', subtitulo: 'Ya puedes entrar con tu nueva contraseña.' },
+};
 
 /** Mismo criterio que el login: correo @pachuca.tecnm.mx o solo el usuario. */
 const validarCorreo = (valor: string) => validarCampoLogin('identificador', { identificador: valor, contrasena: '' });
 
+/** Mismas reglas que la contraseña del registro. */
+const validarContrasenas = (contrasena: string, confirmacion: string): Errores => {
+  const form = { contrasena, confirmacion } as RegistroForm;
+  const errores: Errores = {};
+  const errContrasena = validarCampo('contrasena', form);
+  const errConfirmacion = validarCampo('confirmacion', form);
+  if (errContrasena) errores.contrasena = errContrasena;
+  if (errConfirmacion) errores.confirmacion = errConfirmacion;
+  return errores;
+};
+
 export default function RecuperarContrasenaPage() {
+  const [paso, setPaso] = useState<Paso>('correo');
   const [identificador, setIdentificador] = useState('');
-  const [error, setError] = useState<string>();
-  const [tocado, setTocado] = useState(false);
-  const [enviando, setEnviando] = useState(false);
+  /** Correo ya normalizado al que se pidió el código. */
+  const [correo, setCorreo] = useState('');
+  const [codigo, setCodigo] = useState('');
+  const [token, setToken] = useState('');
+  const [contrasena, setContrasena] = useState('');
+  const [confirmacion, setConfirmacion] = useState('');
+  const [errores, setErrores] = useState<Errores>({});
   const [aviso, setAviso] = useState<Aviso>(null);
-  /** Correo ya normalizado que se mostró en la confirmación. */
-  const [correoSolicitado, setCorreoSolicitado] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [espera, setEspera] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
 
-  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    setIdentificador(e.target.value);
-    if (tocado) setError(validarCorreo(e.target.value));
+  useEffect(() => {
+    if (espera <= 0) return;
+    const id = setTimeout(() => setEspera((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [espera]);
+
+  const enfocar = (errs: Errores) => {
+    const campo = Object.keys(errs)[0];
+    if (campo) formRef.current?.querySelector<HTMLElement>(`[name="${campo}"]`)?.focus();
   };
 
-  const handleBlur = () => {
-    setTocado(true);
-    setError(validarCorreo(identificador));
+  const irA = (siguiente: Paso, nuevoAviso: Aviso = null) => {
+    setErrores({});
+    setAviso(nuevoAviso);
+    setPaso(siguiente);
   };
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const empezarDeNuevo = (nuevoAviso: Aviso = null) => {
+    setCodigo('');
+    setToken('');
+    setContrasena('');
+    setConfirmacion('');
+    irA('correo', nuevoAviso);
+  };
+
+  /** Ejecuta una petición con estado de carga y traduce los errores de la API. */
+  const ejecutar = async (accion: () => Promise<void>, alFallar?: (err: ApiError) => boolean) => {
     setAviso(null);
-    setTocado(true);
-
-    const err = validarCorreo(identificador);
-    setError(err);
-    if (err) {
-      inputRef.current?.focus();
-      return;
-    }
-
-    const correo = aCorreo(identificador);
-    if (!RECUPERACION_DISPONIBLE) {
-      setCorreoSolicitado(correo);
-      return;
-    }
-
     setEnviando(true);
     try {
-      await solicitarRecuperacion({ correo });
-      setCorreoSolicitado(correo);
-    } catch (errApi) {
-      if (errApi instanceof ApiError) {
-        if (errApi.campos.correo) setError(errApi.campos.correo);
-        setAviso({ tipo: 'error', texto: errApi.message });
-      } else {
+      await accion();
+    } catch (err) {
+      if (!(err instanceof ApiError)) {
         setAviso({ tipo: 'error', texto: 'Ocurrió un error inesperado. Intenta de nuevo.' });
+      } else if (!alFallar?.(err)) {
+        const { correo: errCorreo, codigo: errCodigo, contrasena_nueva, confirmacion: errConfirmacion } = err.campos;
+        const errs: Errores = {};
+        if (errCorreo) errs.correo = errCorreo;
+        if (errCodigo) errs.codigo = errCodigo;
+        if (contrasena_nueva) errs.contrasena = contrasena_nueva;
+        if (errConfirmacion) errs.confirmacion = errConfirmacion;
+        setErrores(errs);
+        setAviso({ tipo: 'error', texto: err.message });
+        enfocar(errs);
       }
     } finally {
       setEnviando(false);
     }
   };
 
-  const usarOtroCorreo = () => {
-    setCorreoSolicitado(null);
-    setTocado(false);
-    setError(undefined);
+  const pedirCodigo = (destino: string) =>
+    ejecutar(async () => {
+      const { mensaje } = await solicitarRecuperacion({ correo: destino });
+      setCorreo(destino);
+      setCodigo('');
+      setEspera(ESPERA_REENVIO_S);
+      irA('codigo', { tipo: 'exito', texto: mensaje });
+    });
+
+  const handleCorreo = (e: FormEvent) => {
+    e.preventDefault();
+    const err = validarCorreo(identificador);
+    setErrores(err ? { correo: err } : {});
+    if (err) {
+      enfocar({ correo: err });
+      return;
+    }
+    void pedirCodigo(aCorreo(identificador));
   };
 
-  if (correoSolicitado) {
-    return (
-      <AuthLayout
-        ancho="normal"
-        titulo="Recuperar contraseña"
-        subtitulo="Esta función estará disponible próximamente."
-      >
-        <div
-          role="status"
-          className="animate-aparecer mb-6 flex items-start gap-3 rounded-xl border border-primario/25 bg-primario/10 px-4 py-3 text-sm text-institucional"
-        >
-          <IconoInfo />
-          <div className="space-y-2 leading-relaxed">
-            <p>
-              La recuperación de contraseña aún está en desarrollo.{' '}
-              <strong className="font-semibold">Todavía no se envió ningún correo.</strong>
-            </p>
-            <p>
-              En una próxima actualización recibirás un código de verificación en tu correo institucional{' '}
-              <span className="font-semibold break-all">{correoSolicitado}</span> para restablecer tu contraseña.
-            </p>
-          </div>
-        </div>
+  const handleCodigo = (e: FormEvent) => {
+    e.preventDefault();
+    const err = /^\d{6}$/.test(codigo) ? undefined : 'Escribe los 6 dígitos del código';
+    setErrores(err ? { codigo: err } : {});
+    if (err) {
+      enfocar({ codigo: err });
+      return;
+    }
+    void ejecutar(async () => {
+      const { token: recibido } = await verificarCodigo({ correo, codigo });
+      setToken(recibido);
+      irA('contrasena');
+    });
+  };
 
-        <Link to="/login" className={CLASE_BOTON_PRIMARIO}>
-          Volver a iniciar sesión
-        </Link>
-        <p className="mt-5 text-center text-sm text-slate-600">
-          ¿Te equivocaste de correo?{' '}
-          <button type="button" onClick={usarOtroCorreo} className={CLASE_ENLACE}>
-            Usar otro correo
-          </button>
-        </p>
-      </AuthLayout>
+  const handleContrasena = (e: FormEvent) => {
+    e.preventDefault();
+    const errs = validarContrasenas(contrasena, confirmacion);
+    setErrores(errs);
+    if (Object.keys(errs).length > 0) {
+      enfocar(errs);
+      return;
+    }
+    void ejecutar(
+      async () => {
+        await restablecerContrasena({ token, contrasena_nueva: contrasena, confirmacion });
+        setToken('');
+        setContrasena('');
+        setConfirmacion('');
+        irA('exito');
+      },
+      (err) => {
+        // Sin error de campo, un 400 significa que el token venció o ya se usó.
+        if (err.status !== 400 || Object.keys(err.campos).length > 0) return false;
+        empezarDeNuevo({ tipo: 'error', texto: err.message });
+        return true;
+      },
     );
-  }
+  };
 
   return (
-    <AuthLayout
-      ancho="normal"
-      titulo="Recuperar contraseña"
-      subtitulo="Escribe tu correo institucional para recuperar el acceso a tu cuenta."
-    >
+    <AuthLayout ancho="normal" {...TITULOS[paso]}>
       <AvisoFormulario aviso={aviso} />
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-5">
-        <Campo
-          id="correo"
-          etiqueta="Correo institucional"
-          error={error}
-          ayuda={`Ej. l24200824@${DOMINIO_INSTITUCIONAL} o solo l24200824`}
-        >
-          <input
-            ref={inputRef}
+      {paso === 'correo' && (
+        <form ref={formRef} onSubmit={handleCorreo} noValidate className="space-y-5">
+          <Campo
             id="correo"
-            name="correo"
-            type="text"
-            inputMode="email"
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            autoFocus
-            placeholder={`usuario@${DOMINIO_INSTITUCIONAL}`}
-            maxLength={150}
-            value={identificador}
-            onChange={handleChange}
-            onBlur={handleBlur}
-            className={claseControl(error)}
-            {...ariaProps('correo', error, true)}
-          />
-        </Campo>
+            etiqueta="Correo institucional"
+            error={errores.correo}
+            ayuda={`Ej. l24200824@${DOMINIO_INSTITUCIONAL} o solo l24200824`}
+          >
+            <input
+              id="correo"
+              name="correo"
+              type="text"
+              inputMode="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              autoFocus
+              placeholder={`usuario@${DOMINIO_INSTITUCIONAL}`}
+              maxLength={150}
+              value={identificador}
+              onChange={(e) => {
+                setIdentificador(e.target.value);
+                if (errores.correo) setErrores({ correo: validarCorreo(e.target.value) });
+              }}
+              className={claseControl(errores.correo)}
+              {...ariaProps('correo', errores.correo, true)}
+            />
+          </Campo>
+          <Boton enviando={enviando} texto="Enviar código" cargando="Enviando…" />
+        </form>
+      )}
 
-        <div className="pt-1">
-          <button type="submit" disabled={enviando} className={CLASE_BOTON_PRIMARIO}>
-            {enviando && <Spinner />}
-            {enviando ? 'Enviando…' : 'Recuperar contraseña'}
-          </button>
-          <p className="mt-5 text-center text-sm text-slate-600">
-            ¿Recordaste tu contraseña?{' '}
-            <Link to="/login" className={CLASE_ENLACE}>
-              Inicia sesión
-            </Link>
+      {paso === 'codigo' && (
+        <form ref={formRef} onSubmit={handleCodigo} noValidate className="space-y-5">
+          <p className="text-sm text-slate-600">
+            Código solicitado para <span className="font-semibold break-all text-texto">{correo}</span>
           </p>
-        </div>
-      </form>
+          <Campo id="codigo" etiqueta="Código de verificación" error={errores.codigo}>
+            <input
+              id="codigo"
+              name="codigo"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
+              placeholder="000000"
+              value={codigo}
+              onChange={(e) => {
+                setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6));
+                setErrores({});
+              }}
+              className={`${claseControl(errores.codigo)} text-center text-lg font-semibold tracking-[0.4em]`}
+              {...ariaProps('codigo', errores.codigo)}
+            />
+          </Campo>
+          <Boton enviando={enviando} texto="Verificar código" cargando="Verificando…" />
+          <p className="text-center text-sm text-slate-600">
+            ¿No llegó?{' '}
+            <button
+              type="button"
+              disabled={enviando || espera > 0}
+              onClick={() => void pedirCodigo(correo)}
+              className={CLASE_ENLACE}
+            >
+              {espera > 0 ? `Reenviar en ${espera} s` : 'Reenviar código'}
+            </button>
+            {' · '}
+            <button type="button" disabled={enviando} onClick={() => empezarDeNuevo()} className={CLASE_ENLACE}>
+              Usar otro correo
+            </button>
+          </p>
+        </form>
+      )}
+
+      {paso === 'contrasena' && (
+        <form ref={formRef} onSubmit={handleContrasena} noValidate className="space-y-5">
+          <Campo id="contrasena" etiqueta="Nueva contraseña" error={errores.contrasena} ayuda="Mínimo 8 caracteres.">
+            <input
+              id="contrasena"
+              name="contrasena"
+              type="password"
+              autoComplete="new-password"
+              autoFocus
+              maxLength={72}
+              value={contrasena}
+              onChange={(e) => {
+                setContrasena(e.target.value);
+                setErrores({});
+              }}
+              className={claseControl(errores.contrasena)}
+              {...ariaProps('contrasena', errores.contrasena, true)}
+            />
+          </Campo>
+          <Campo id="confirmacion" etiqueta="Confirmar contraseña" error={errores.confirmacion}>
+            <input
+              id="confirmacion"
+              name="confirmacion"
+              type="password"
+              autoComplete="new-password"
+              maxLength={72}
+              value={confirmacion}
+              onChange={(e) => {
+                setConfirmacion(e.target.value);
+                setErrores({});
+              }}
+              className={claseControl(errores.confirmacion)}
+              {...ariaProps('confirmacion', errores.confirmacion)}
+            />
+          </Campo>
+          <Boton enviando={enviando} texto="Guardar contraseña" cargando="Guardando…" />
+        </form>
+      )}
+
+      {paso === 'exito' ? (
+        <>
+          <AvisoFormulario aviso={{ tipo: 'exito', texto: 'Tu contraseña se actualizó correctamente.' }} />
+          <Link to="/login" className={CLASE_BOTON_PRIMARIO}>
+            Iniciar sesión
+          </Link>
+        </>
+      ) : (
+        <p className="mt-5 text-center text-sm text-slate-600">
+          <Link to="/login" className={CLASE_ENLACE}>
+            Volver a iniciar sesión
+          </Link>
+        </p>
+      )}
     </AuthLayout>
   );
 }
 
-function IconoInfo() {
+function Boton({ enviando, texto, cargando }: { enviando: boolean; texto: string; cargando: string }) {
   return (
-    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden className="h-5 w-5 shrink-0">
-      <path
-        fillRule="evenodd"
-        d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.25v3.25a.75.75 0 0 0 1.5 0V9.75A.75.75 0 0 0 10 9H9Z"
-        clipRule="evenodd"
-      />
-    </svg>
+    <button type="submit" disabled={enviando} className={CLASE_BOTON_PRIMARIO}>
+      {enviando && <Spinner />}
+      {enviando ? cargando : texto}
+    </button>
   );
 }

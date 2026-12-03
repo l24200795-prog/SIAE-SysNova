@@ -28,7 +28,7 @@ export function PanelAlumno() {
       titulo={`Hola, ${primerNombre(usuario?.nombre)}`}
       descripcion={`Número de control ${usuario?.matricula ?? '—'} · Panel del alumno`}
       modulos={[
-        { titulo: 'Mis créditos', descripcion: 'Consulta tu avance y créditos complementarios acreditados.', ticket: 'SCRUM-32' },
+        { titulo: 'Mis créditos', descripcion: 'Consulta tu avance y créditos complementarios acreditados.', ticket: 'SCRUM-32', to: '/alumno/creditos' },
         { titulo: 'Catálogo de actividades', descripcion: 'Talleres disponibles en el periodo vigente.', ticket: 'SCRUM-29', to: '/catalogo' },
         { titulo: 'Mis inscripciones', descripcion: 'Consulta tus talleres del periodo o date de baja.', ticket: 'SCRUM-31', to: '/alumno/inscripciones' },
       ]}
@@ -44,9 +44,9 @@ export function PanelDocente() {
       descripcion="Panel del docente"
       modulos={[
         { titulo: 'Catálogo de actividades', descripcion: 'Todos los talleres con su horario, aula y cupo.', ticket: 'SCRUM-29', to: '/catalogo' },
-        { titulo: 'Mis talleres', descripcion: 'Actividades donde eres responsable y su lista de inscritos.', ticket: 'SCRUM-28' },
-        { titulo: 'Captura de avance', descripcion: 'Registra asistencia y evidencias de tus grupos.', ticket: 'SCRUM-34' },
-        { titulo: 'Materiales', descripcion: 'Comparte archivos con los alumnos de tus talleres.', ticket: 'SCRUM-33' },
+        { titulo: 'Mis talleres', descripcion: 'Actividades donde eres responsable y su lista de inscritos.', ticket: 'SCRUM-28', to: '/docente/talleres' },
+        { titulo: 'Captura de avance', descripcion: 'Abre uno de tus talleres y registra asistencia y evidencias.', ticket: 'SCRUM-34', to: '/docente/talleres' },
+        { titulo: 'Materiales', descripcion: 'Abre uno de tus talleres para compartir archivos con tus alumnos.', ticket: 'SCRUM-33', to: '/docente/talleres' },
       ]}
     />
   );
@@ -61,10 +61,10 @@ export function PanelPersonal() {
       modulos={[
         { titulo: 'Catálogo de actividades', descripcion: 'Todos los talleres con su horario, aula y cupo.', ticket: 'SCRUM-29', to: '/catalogo' },
         { titulo: 'Expedientes', descripcion: 'Busca el expediente de un alumno por número de control.', ticket: 'SCRUM-27', to: '/expedientes' },
-        { titulo: 'Evaluación oficial', descripcion: 'Evalúa inscripciones y acredita créditos.', ticket: 'SCRUM-35' },
-        { titulo: 'Constancias', descripcion: 'Genera constancias con folio y código QR.', ticket: 'SCRUM-37' },
+        { titulo: 'Evaluación oficial', descripcion: 'Abre un taller del catálogo y evalúa a sus alumnos.', ticket: 'SCRUM-35', to: '/catalogo' },
+        { titulo: 'Constancias', descripcion: 'Busca al alumno liberado en Expedientes y emite su constancia con folio y QR.', ticket: 'SCRUM-37', to: '/expedientes' },
         { titulo: 'Gestión de talleres', descripcion: 'Crea, edita y desactiva los talleres del semestre.', ticket: 'SCRUM-24', to: '/talleres' },
-        { titulo: 'Aulas', descripcion: 'Administra el catálogo de aulas.', ticket: 'SCRUM-19' },
+        { titulo: 'Aulas', descripcion: 'Administra el catálogo de aulas.', ticket: 'SCRUM-19', to: '/aulas' },
       ]}
     />
   );
