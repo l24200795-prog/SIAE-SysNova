@@ -38,8 +38,8 @@ export const registrar = async (req: Request, res: Response, next: NextFunction)
 /** POST /api/v1/auth/login → 200 con SesionDTO + Set-Cookie HttpOnly con el JWT. */
 export const login = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const usuario = await iniciarSesion(req.body as LoginRequest);
-    const token = emitirToken(usuario);
+    const { contrasena_hash, ...usuario } = await iniciarSesion(req.body as LoginRequest);
+    const token = emitirToken(usuario, contrasena_hash);
     res.cookie(env.COOKIE_NAME, token, opcionesCookie(token));
     res.status(200).json(ok(aSesion(usuario)));
   } catch (err) {

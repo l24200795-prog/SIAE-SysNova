@@ -7,6 +7,7 @@
  *   2. La contraseña se guarda como hash BCrypt (costo BCRYPT_COST >= 10).
  *   3. Se devuelve el usuario público (UsuarioDTO), jamás el hash.
  */
+import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { env } from '../../config/env';
 import type {
@@ -20,6 +21,7 @@ import { AppError } from '../../types/http.types';
 import {
   buscarDuplicados,
   buscarPorCorreo,
+  type UsuarioConHash,
   insertarUsuario,
   listarUsuarios as listarUsuariosRepo,
   type Duplicados,
@@ -63,6 +65,9 @@ const duplicadoDesdeMysql = (err: unknown): Duplicados | null => {
   };
 };
 
+/** Único punto donde se hashea una contraseña (registro, alta y recuperación). */
+export const hashContrasena = (contrasena: string): Promise<string> => bcrypt.hash(contrasena, env.BCRYPT_COST);
+
 interface DatosCuenta {
   nombre: string;
   correo: string;
@@ -79,7 +84,7 @@ const crearCuenta = async (datos: DatosCuenta): Promise<UsuarioDTO> => {
   const dup = await buscarDuplicados(datos.correo, datos.matricula);
   if (dup.correo || dup.matricula) throw errorDuplicado(dup);
 
-  const contrasena_hash = await bcrypt.hash(datos.contrasena, env.BCRYPT_COST);
+  const contrasena_hash = await hashContrasena(datos.contrasena);
 
   let id_usuario: number;
   try {
@@ -147,30 +152,38 @@ const registrarFallo = (correo: string): void => {
   const previo = intentosFallidos.get(correo);
   const registro =
     previo && ahora - previo.desde <= VENTANA_MS ? previo : { fallos: 0, desde: ahora, bloqueadoHasta: 0 };
+  // Entran también correos sin cuenta: se descartan los vencidos para que el mapa no crezca sin control.
+  if (intentosFallidos.size >= 10_000) {
+    for (const [c, r] of intentosFallidos) {
+      if (ahora - r.desde > VENTANA_MS && r.bloqueadoHasta <= ahora) intentosFallidos.delete(c);
+    }
+  }
   registro.fallos += 1;
   if (registro.fallos >= MAX_INTENTOS) registro.bloqueadoHasta = ahora + VENTANA_MS;
   intentosFallidos.set(correo, registro);
 };
 
-const errorCampo = (status: number, code: 'NOT_FOUND' | 'UNAUTHENTICATED', campo: string, mensaje: string) =>
-  new AppError(status, code, mensaje, { campos: [{ ruta: `body.${campo}`, mensaje, codigo: code.toLowerCase() }] });
+/** Al restablecer la contraseña se olvidan los intentos fallidos anteriores. */
+export const quitarBloqueo = (correo: string): void => {
+  intentosFallidos.delete(correo);
+};
+
+/** Sin cuenta se compara contra este hash: se tarda lo mismo que con una contraseña incorrecta. */
+export const hashRelleno = bcrypt.hash(randomBytes(8).toString('hex'), env.BCRYPT_COST);
 
 /**
  * Verifica credenciales. La contraseña se compara SIEMPRE contra el hash BCrypt
- * (bcrypt.compare); nunca se guarda ni se compara en texto plano.
+ * (bcrypt.compare); nunca se guarda ni se compara en texto plano. Cuenta inexistente y
+ * contraseña incorrecta dan el mismo error. El hash devuelto es solo para firmar la sesión.
  */
-export const iniciarSesion = async (datos: LoginRequest): Promise<UsuarioDTO> => {
+export const iniciarSesion = async (datos: LoginRequest): Promise<UsuarioConHash> => {
   verificarBloqueo(datos.correo);
 
   const usuario = await buscarPorCorreo(datos.correo);
-  if (!usuario) {
-    throw errorCampo(404, 'NOT_FOUND', 'correo', 'Esta cuenta no está registrada. Crea una cuenta para continuar.');
-  }
-
-  const coincide = await bcrypt.compare(datos.contrasena, usuario.contrasena_hash);
-  if (!coincide) {
-    registrarFallo(datos.correo);
-    throw errorCampo(401, 'UNAUTHENTICATED', 'contrasena', 'La contraseña es incorrecta.');
+  const coincide = await bcrypt.compare(datos.contrasena, usuario?.contrasena_hash ?? (await hashRelleno));
+  if (!usuario || !coincide) {
+    registrarFallo(datos.correo); // también sin cuenta: el 429 tampoco debe revelarla
+    throw new AppError(401, 'UNAUTHENTICATED', 'Correo o contraseña incorrectos.');
   }
 
   if (!usuario.activo) {
@@ -178,6 +191,5 @@ export const iniciarSesion = async (datos: LoginRequest): Promise<UsuarioDTO> =>
   }
 
   intentosFallidos.delete(datos.correo);
-  const { contrasena_hash: _hash, ...publico } = usuario;
-  return publico;
+  return usuario;
 };

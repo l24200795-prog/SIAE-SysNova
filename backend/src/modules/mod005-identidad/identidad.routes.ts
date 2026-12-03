@@ -1,10 +1,7 @@
 /**
  * MOD-005 · Identidad — Routers Express (ver app.ts):
- *   identidadRouter → /api/v1/auth      (registro, login, logout, me)
+ *   identidadRouter → /api/v1/auth      (registro, login, logout, me, recuperación)
  *   usuariosRouter  → /api/v1/usuarios  (solo Administrador)
- *
- * Recuperar/restablecer contraseña (SCRUM-16) queda pendiente: requiere SMTP
- * configurado en backend/.env y Nodemailer.
  */
 import { Router } from 'express';
 import { env } from '../../config/env';
@@ -17,6 +14,7 @@ import {
   listarUsuariosQuerySchema,
 } from '../../schemas/api.contracts';
 import { crear, listar, login, logout, me, registrar } from './identidad.controller';
+import { recuperacionRouter } from './recuperacion.routes';
 
 export const identidadRouter = Router();
 
@@ -31,6 +29,9 @@ identidadRouter.post(
 identidadRouter.post('/login', validate({ body: buildLoginSchema(env.CORREO_DOMINIO_INSTITUCIONAL) }), login);
 identidadRouter.post('/logout', logout);
 identidadRouter.get('/me', requireAuth, me);
+
+// SCRUM-16: recuperación de contraseña por correo (público).
+identidadRouter.use(recuperacionRouter);
 
 // SCRUM-17: administración de cuentas. El rol se verifica en el SERVIDOR (RBAC).
 export const usuariosRouter = Router();
