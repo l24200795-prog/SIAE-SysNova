@@ -15,6 +15,8 @@ const envSchema = z.object({
 
   /** Orígenes permitidos para CORS, separados por coma (ej. https://siae.itpachuca.edu.mx). */
   CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
+  /** URL pública del frontend; el QR de las constancias apunta a <PUBLIC_APP_URL>/verificar/... (SCRUM-38). */
+  PUBLIC_APP_URL: z.string().url().default('http://localhost:5173'),
 
   /** Dominio institucional aceptado en el correo de inicio de sesión (Tabla 40). */
   CORREO_DOMINIO_INSTITUCIONAL: z.string().min(3).default('pachuca.tecnm.mx'),

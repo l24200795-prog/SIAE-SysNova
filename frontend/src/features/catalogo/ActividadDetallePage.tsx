@@ -29,6 +29,7 @@ import { misSolicitudes, solicitarTaller, type SolicitudResponsableDTO } from '.
 import { useSesion } from '../../auth/SesionContext';
 import { AvisoFormulario, CLASE_BOTON_PRIMARIO, Spinner, type Aviso } from '../../components/formulario';
 import PanelLayout from '../panel/PanelLayout';
+import CapturaAvance from './CapturaAvance';
 import GestionGrupo from './GestionGrupo';
 
 const hora = (h: string) => h.slice(0, 5);
@@ -462,6 +463,12 @@ export default function ActividadDetallePage() {
               <GestionGrupo
                 actividad={actividad}
                 onCambio={() => void obtenerActividad(id_actividad).then(setActividad).catch(() => undefined)}
+              />
+            )}
+            {puedeSubir && (
+              <CapturaAvance
+                actividad={actividad}
+                puedeEvaluar={usuario?.rol === 'Administrador' || usuario?.rol === 'Personal'}
               />
             )}
           </div>

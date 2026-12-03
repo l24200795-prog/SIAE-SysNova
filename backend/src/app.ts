@@ -17,6 +17,8 @@ import { aulasRouter } from './modules/mod002-configuracion/aulas.routes';
 import { parametrosRouter } from './modules/mod002-configuracion/parametros.routes';
 import { periodosRouter } from './modules/mod002-configuracion/periodos.routes';
 import { solicitudActividadRouter, solicitudesRouter } from './modules/mod002-configuracion/solicitudes.routes';
+import { avanceActividadRouter, avanceInscripcionRouter } from './modules/mod003-evaluador/avance.routes';
+import { constanciasRouter, verificacionRouter } from './modules/mod003-evaluador/constancias.routes';
 import { expedientesRouter } from './modules/mod003-evaluador/expedientes.routes';
 import { materialesActividadRouter, materialesRouter } from './modules/mod004-materiales/materiales.routes';
 import { identidadRouter, usuariosRouter } from './modules/mod005-identidad/identidad.routes';
@@ -70,15 +72,19 @@ export const createApp = (): Express => {
   app.use(`${env.API_PREFIX}/periodos`, periodosRouter); // MOD-002 · SCRUM-18 (un solo periodo Activo, RN-001)
   app.use(`${env.API_PREFIX}/aulas`, aulasRouter); // MOD-002 · SCRUM-19
   // /actividades/:id/materiales (MOD-004) va ANTES que el router de actividades.
+  app.use(`${env.API_PREFIX}/actividades`, avanceActividadRouter); // MOD-003 · SCRUM-34 (GET /:id/avance)
   app.use(`${env.API_PREFIX}/actividades`, grupoActividadRouter); // MOD-001 · SCRUM-28 (lista del grupo, baja de alumnos, cupo)
   app.use(`${env.API_PREFIX}/actividades`, materialesActividadRouter); // MOD-004 · SCRUM-33
   app.use(`${env.API_PREFIX}/actividades`, solicitudActividadRouter); // MOD-002 · SCRUM-33 (solicitar taller)
   app.use(`${env.API_PREFIX}/solicitudes-responsable`, solicitudesRouter); // MOD-002 · SCRUM-33 (aprobación Admin)
   app.use(`${env.API_PREFIX}/actividades`, actividadesRouter); // MOD-002 · SCRUM-29 (catálogo), SCRUM-24 (alta, edición, baja lógica)
   app.use(`${env.API_PREFIX}/parametros`, parametrosRouter); // MOD-002 · SCRUM-25 (GET /publicos sin sesión)
+  // Antes que inscripcionesRouter: ese router exige rol Alumno a todo lo que recibe.
+  app.use(`${env.API_PREFIX}/inscripciones`, avanceInscripcionRouter); // MOD-003 · SCRUM-34 (avance), SCRUM-35 (evaluar)
   app.use(`${env.API_PREFIX}/inscripciones`, inscripcionesRouter); // MOD-001 · SCRUM-30 (alta), SCRUM-31 (mis inscripciones, baja)
-  // app.use(`${env.API_PREFIX}/avance`, evaluadorRouter);      // MOD-003 · SCRUM-34/35
-  app.use(`${env.API_PREFIX}/expedientes`, expedientesRouter); // MOD-003 · SCRUM-27 (búsqueda en ventanilla)
+  app.use(`${env.API_PREFIX}/expedientes`, expedientesRouter); // MOD-003 · SCRUM-27 (ventanilla), SCRUM-32 (/me)
+  app.use(`${env.API_PREFIX}/evaluador/constancias`, constanciasRouter); // MOD-003 · SCRUM-37 (emisión y PDF)
+  app.use(`${env.API_PREFIX}/public/constancias`, verificacionRouter); // MOD-003 · SCRUM-38 (verificación del QR, público)
   app.use(`${env.API_PREFIX}/materiales`, materialesRouter); // MOD-004 · SCRUM-33 (descarga autenticada)
 
   app.use('/api', notFoundHandler);

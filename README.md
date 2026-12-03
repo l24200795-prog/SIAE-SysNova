@@ -148,7 +148,7 @@ modXXX-nombre/
 |---|---|---|
 | **MOD-001 Inscripciones** | Inscripción concurrente con `SELECT ... FOR UPDATE`, baja voluntaria en dos pasos, listas de grupo | SCRUM-30, 31, 28 |
 | **MOD-002 Configuración** | Periodos lectivos, aulas, talleres (baja lógica), `PARAMETRO_SISTEMA` | SCRUM-18, 19, 24, 25 |
-| **MOD-003 Evaluador** | Captura de asistencia/evidencias, motor automático de créditos, estado "Liberado", expedientes | SCRUM-27, 32, 34, 35, 36 |
+| **MOD-003 Evaluador** | Captura de asistencia/evidencias, motor automático de créditos, estado "Liberado", expedientes, constancias con folio y QR | SCRUM-27, 32, 34, 35, 36, 37, 38 |
 | **MOD-004 Materiales** | Repositorio de materiales por taller (Multer) | SCRUM-33 |
 | **MOD-005 Identidad/RBAC** | Login BCrypt + JWT, bloqueo por fuerza bruta, recuperación de contraseña por correo (SMTP), cuentas y roles | SCRUM-15, 16, 17 |
 
@@ -273,7 +273,11 @@ cmd /c "mysql -u root -p --default-character-set=utf8mb4 siae < database\seed-ca
 cmd /c "mysql -u root -p --default-character-set=utf8mb4 siae < database\seed-inscripciones.sql"
 ```
 
-> Si ya tienes la base `siae` con datos, **no vuelvas a ejecutar** `schema.sql`; solo apunta el backend a ella.
+> Si ya tienes la base `siae` con datos, **no vuelvas a ejecutar** `schema.sql`. Aplica solo la migración (crea `RECUPERACION_CONTRASENA`, `CONSTANCIA` y el parámetro `creditos_requeridos`; se puede ejecutar varias veces):
+>
+> ```powershell
+> cmd /c "mysql -u root -p --default-character-set=utf8mb4 siae < database\migracion-scrum-32-37.sql"
+> ```
 
 ### 4. Conectar el backend con MySQL
 
@@ -292,6 +296,7 @@ Edita `backend\.env`:
 | `SMTP_USER` / `SMTP_PASSWORD` | Gmail de SIAE y su [contraseña de aplicación](https://myaccount.google.com/apppasswords) (sin espacios); sin ellas la recuperación de contraseña responde 503 |
 | `UPLOADS_DIR` | `../uploads` (materiales en la carpeta `uploads\materiales` de la raíz) |
 | `SEED_ADMIN_PASSWORD` | contraseña temporal del administrador inicial |
+| `PUBLIC_APP_URL` | URL pública del frontend; el QR de las constancias apunta a `<PUBLIC_APP_URL>/verificar/...` |
 
 ### 5. Iniciar el backend
 
@@ -391,6 +396,29 @@ Flujo en `/recuperar-contrasena`: correo → código de 6 dígitos → nueva con
 | `GET/POST /api/v1/aulas`, `PATCH /api/v1/aulas/:id` | Administrador, Personal | Catálogo de aulas; nombre único (409) |
 
 Pantallas: `/admin/periodos` y `/aulas`.
+
+### Avance, evaluación y liberación (SCRUM-34 · 35 · 36)
+
+| Endpoint | Rol | Qué hace |
+|---|---|---|
+| `GET /api/v1/actividades/:id/avance` | Admin, Personal, docente responsable | Alumnos del taller con su avance |
+| `PUT /api/v1/inscripciones/:id/avance` | Admin, Personal, docente responsable | Captura `porcentaje_asistencia` y `evidencia_cumplida`. Periodo `Activo`, inscripción `Activa`. No cambia el dictamen |
+| `POST /api/v1/inscripciones/:id/evaluar` | Administrador, Personal | **Motor de créditos**: `Acreditado` ⇔ asistencia ≥ `asistencia_minima` y evidencia cumplida. La inscripción pasa a `Evaluada` (definitivo). Devuelve el saldo y si quedó `liberado` |
+
+- Nadie escribe el saldo (RN-004): se cuenta siempre a partir de los dictámenes `Acreditado`.
+- **Liberado** = acreditados ≥ `creditos_requeridos` (`PARAMETRO_SISTEMA`, editable en `/admin/parametros`).
+- Pantalla: detalle del taller (`/catalogo/:id`) → sección *Avance y evaluación*. El docente entra desde `/docente/talleres`.
+
+### Mis créditos y constancias (SCRUM-32 · 37 · 38)
+
+| Endpoint | Rol | Qué hace |
+|---|---|---|
+| `GET /api/v1/expedientes/me` | Alumno | Su expediente; la matrícula sale del JWT (RN-006) |
+| `POST /api/v1/evaluador/constancias/:id_alumno` | Administrador, Personal | Emite la constancia si el alumno está liberado (409 si no). Folio `PREFIJO-000123` tomado con `FOR UPDATE` de `PARAMETRO_SISTEMA` (RN-005). Si ya tenía, devuelve la misma |
+| `GET /api/v1/evaluador/constancias/:folio/pdf` | staff o el alumno dueño | PDF generado al momento (pdfkit) con QR (qrcode) |
+| `GET /api/v1/public/constancias/verificar/:folio?h=` | público | Verifica el QR. Sin el código `h` correcto → 404 (no se pueden enumerar folios) |
+
+Pantallas: `/alumno/creditos` (alumno), `/expedientes` → *Emitir constancia* (ventanilla) y `/verificar/:folio` (pública, destino del QR).
 
 ---
 
