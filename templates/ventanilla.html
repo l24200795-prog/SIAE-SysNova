@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIAE | Ventanilla - Consulta de Expediente</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+
+  <!-- Encabezado principal -->
+  <header class="bg-blue-900 text-white shadow">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <p class="text-xs uppercase tracking-wider text-blue-200 font-semibold">
+          SIAE · Supabase · Instituto Tecnológico de Pachuca
+        </p>
+        <h1 class="text-xl md:text-2xl font-bold">Módulo de Ventanilla</h1>
+      </div>
+
+      <!-- Formulario de búsqueda por Número de Control (8 dígitos) -->
+      <form id="formBusqueda" class="flex items-center gap-2 w-full md:w-auto">
+        <input
+          type="text"
+          id="inputControl"
+          maxlength="8"
+          inputmode="numeric"
+          placeholder="No. Control (8 dígitos)"
+          class="w-full md:w-56 px-3.5 py-2 rounded-lg text-slate-900 bg-white border border-blue-200 focus:outline-none focus:ring-2 focus:ring-amber-400"
+        />
+        <button
+          type="submit"
+          id="btnBuscar"
+          class="bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-semibold px-4 py-2 rounded-lg transition shrink-0"
+        >
+          Buscar
+        </button>
+      </form>
+    </div>
+  </header>
+
+  <!-- Botón para desplegar / ocultar Dashboard del Estudiante -->
+  <div class="max-w-6xl mx-auto px-4 mt-4 flex justify-end">
+    <button
+      type="button"
+      id="btnAbrirDashboardEstudiante"
+      class="bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-sm transition"
+    >
+      Ver Dashboard Estudiante
+    </button>
+  </div>
+
+  <!-- Contenedor donde se cargará dashboard_estudiante.html vía /estudiante/dashboard -->
+  <section
+    id="contenedorDashboardEstudiante"
+    class="hidden max-w-6xl mx-auto px-4 mt-4"
+  ></section>
+
+  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Alerta de validación de formato (FA-2) o error general -->
+    <div
+      id="alertaValidacion"
+      class="hidden p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-sm font-medium"
+    >
+      <span id="textoValidacion"></span>
+    </div>
+
+    <!-- Alerta cuando no se localiza el estudiante (CA-003-2) -->
+    <div
+      id="alertaNoEncontrado"
+      class="hidden p-5 rounded-xl bg-red-50 border border-red-200 text-red-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+    >
+      <div>
+        <p class="font-bold">Estudiante no localizado en la base de datos</p>
+        <p class="text-sm mt-1">
+          No se encontró ningún expediente con el número de control
+          <span id="ncBuscadoSpan" class="font-mono font-semibold"></span>.
+        </p>
+      </div>
+      <a
+        id="btnAltaExpediente"
+        href="alta_expediente.html"
+        class="inline-block text-center bg-red-700 hover:bg-red-800 text-white text-sm font-semibold px-4 py-2 rounded-lg transition shrink-0"
+      >
+        Registrar expediente
+      </a>
+    </div>
+
+    <!-- Panel del expediente consultado (CA-003-1) -->
+    <section id="panelExpediente" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Ficha general del alumno -->
+        <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-blue-800">
+                Ficha General
+              </p>
+              <h2 id="nombreAlumno" class="text-2xl font-bold text-slate-900 mt-1">—</h2>
+              <p id="carreraAlumno" class="text-sm text-slate-600 mt-0.5">—</p>
+            </div>
+            <span
+              id="estatusAlumno"
+              class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800"
+            >
+              ACTIVO
+            </span>
+          </div>
+
+          <dl class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 pt-5 border-t border-slate-100 text-sm">
+            <div>
+              <dt class="text-slate-400 text-xs">Número de Control</dt>
+              <dd id="ncAlumno" class="font-mono font-bold text-slate-900 mt-0.5">—</dd>
+            </div>
+            <div>
+              <dt class="text-slate-400 text-xs">Semestre</dt>
+              <dd id="semestreAlumno" class="font-semibold text-slate-900 mt-0.5">—</dd>
+            </div>
+            <div>
+              <dt class="text-slate-400 text-xs">Correo Institucional</dt>
+              <dd id="correoAlumno" class="font-medium text-slate-900 mt-0.5 break-all">—</dd>
+            </div>
+          </dl>
+        </div>
+
+        <!-- Saldo acumulado de créditos -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Saldo Acumulado
+            </p>
+            <div class="flex items-baseline gap-2 mt-2">
+              <span id="saldoCreditos" class="text-4xl font-extrabold text-blue-900">0.0</span>
+              <span class="text-sm text-slate-500">/ 5.0 créditos</span>
+            </div>
+
+            <div class="w-full bg-slate-200 rounded-full h-2.5 mt-4 overflow-hidden">
+              <div
+                id="barraProgreso"
+                class="bg-emerald-500 h-2.5 rounded-full transition-all duration-300"
+                style="width: 0%;"
+              ></div>
+            </div>
+          </div>
+
+          <p id="tiempoRespuesta" class="text-xs text-slate-400 mt-5">
+            Tiempo de respuesta: 0.000 s (Meta &lt;= 2.0 s)
+          </p>
+        </div>
+      </div>
+
+      <!-- Tabla de historial de talleres -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">Historial de Talleres</h3>
+          <span id="totalTalleres" class="text-xs font-medium text-slate-500">0 registro(s)</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                <th class="px-6 py-3">Taller</th>
+                <th class="px-6 py-3">Categoría</th>
+                <th class="px-6 py-3">Periodo</th>
+                <th class="px-6 py-3">Créditos</th>
+                <th class="px-6 py-3">Estatus</th>
+              </tr>
+            </thead>
+            <tbody id="tablaTalleres" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="/js/ventanilla.js"></script>
+</body>
+</html>
