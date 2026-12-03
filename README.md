@@ -327,6 +327,10 @@ npm run dev               # http://localhost:5173
 
 El frontend llama a `http://localhost:3000/api/v1` por defecto. Si la API está en otra dirección, crea `frontend\.env` con `VITE_API_URL=...`; si cambias el puerto del frontend, actualiza `CORS_ORIGIN` en `backend\.env`.
 
+### Inicio rápido (doble clic)
+
+Una vez hechos los pasos 1 a 4, haz **doble clic en `iniciar-siae.bat`** (raíz del repo). Abre dos ventanas, *SIAE backend* y *SIAE frontend* (no las cierres mientras usas SIAE), y abre `http://localhost:5173` en cuanto responde. Si SIAE ya estaba encendido, solo abre la página; si faltan `node_modules`, ejecuta `npm install` primero. Para apagarlo, cierra esas dos ventanas.
+
 ### 7. Comprobar que todo funciona
 
 1. `http://localhost:3000/api/health` responde `{"ok":true,...}` (backend arriba).

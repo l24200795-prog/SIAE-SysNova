@@ -1,0 +1,3 @@
+# Los scripts de Windows necesitan CRLF: cmd falla con saltos de linea LF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
