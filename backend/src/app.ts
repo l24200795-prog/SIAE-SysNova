@@ -13,7 +13,9 @@ import { errorHandler, notFoundHandler } from './middlewares/error.middleware';
 import { grupoActividadRouter } from './modules/mod001-inscripciones/grupo.routes';
 import { inscripcionesRouter } from './modules/mod001-inscripciones/inscripciones.routes';
 import { actividadesRouter } from './modules/mod002-configuracion/actividades.routes';
+import { aulasRouter } from './modules/mod002-configuracion/aulas.routes';
 import { parametrosRouter } from './modules/mod002-configuracion/parametros.routes';
+import { periodosRouter } from './modules/mod002-configuracion/periodos.routes';
 import { solicitudActividadRouter, solicitudesRouter } from './modules/mod002-configuracion/solicitudes.routes';
 import { expedientesRouter } from './modules/mod003-evaluador/expedientes.routes';
 import { materialesActividadRouter, materialesRouter } from './modules/mod004-materiales/materiales.routes';
@@ -65,8 +67,8 @@ export const createApp = (): Express => {
   // --- Montaje de módulos (se habilitan en sus tickets) ---
   app.use(`${env.API_PREFIX}/auth`, identidadRouter); // MOD-005 · SCRUM-11 (registro), 15 (login)
   app.use(`${env.API_PREFIX}/usuarios`, usuariosRouter); // MOD-005 · SCRUM-17 (solo Administrador)
-  // app.use(`${env.API_PREFIX}/periodos`, periodosRouter);     // MOD-002 · SCRUM-18
-  // app.use(`${env.API_PREFIX}/aulas`, aulasRouter);           // MOD-002 · SCRUM-19
+  app.use(`${env.API_PREFIX}/periodos`, periodosRouter); // MOD-002 · SCRUM-18 (un solo periodo Activo, RN-001)
+  app.use(`${env.API_PREFIX}/aulas`, aulasRouter); // MOD-002 · SCRUM-19
   // /actividades/:id/materiales (MOD-004) va ANTES que el router de actividades.
   app.use(`${env.API_PREFIX}/actividades`, grupoActividadRouter); // MOD-001 · SCRUM-28 (lista del grupo, baja de alumnos, cupo)
   app.use(`${env.API_PREFIX}/actividades`, materialesActividadRouter); // MOD-004 · SCRUM-33

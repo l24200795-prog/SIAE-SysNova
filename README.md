@@ -380,6 +380,18 @@ Flujo en `/recuperar-contrasena`: correo → código de 6 dígitos → nueva con
 - Requiere la tabla `RECUPERACION_CONTRASENA` de `database/schema.sql`.
 - El correo sale del Gmail configurado en `SMTP_USER`; Gmail limita los envíos por día.
 
+### Periodos y aulas (SCRUM-18 · SCRUM-19)
+
+| Endpoint | Rol | Qué hace |
+|---|---|---|
+| `GET /api/v1/periodos` | cualquier sesión | Lista de periodos |
+| `POST /api/v1/periodos` | Administrador | Crea periodo `Programado` |
+| `PATCH /api/v1/periodos/:id` | Administrador | Edita nombre y fechas (no si está `Cerrado`) |
+| `PATCH /api/v1/periodos/:id/estado` | Administrador | `Programado → Activo → Cerrado` (o `Programado → Cerrado`). **Solo un periodo `Activo`** (RN-001, transacción con `FOR UPDATE`) |
+| `GET/POST /api/v1/aulas`, `PATCH /api/v1/aulas/:id` | Administrador, Personal | Catálogo de aulas; nombre único (409) |
+
+Pantallas: `/admin/periodos` y `/aulas`.
+
 ---
 
 ## Flujo de trabajo Git y ramas
