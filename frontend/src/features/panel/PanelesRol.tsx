@@ -64,7 +64,7 @@ export function PanelPersonal() {
         { titulo: 'Evaluación oficial', descripcion: 'Evalúa inscripciones y acredita créditos.', ticket: 'SCRUM-35' },
         { titulo: 'Constancias', descripcion: 'Genera constancias con folio y código QR.', ticket: 'SCRUM-37' },
         { titulo: 'Gestión de talleres', descripcion: 'Crea, edita y desactiva los talleres del semestre.', ticket: 'SCRUM-24', to: '/talleres' },
-        { titulo: 'Aulas', descripcion: 'Administra el catálogo de aulas.', ticket: 'SCRUM-19' },
+        { titulo: 'Aulas', descripcion: 'Administra el catálogo de aulas.', ticket: 'SCRUM-19', to: '/aulas' },
       ]}
     />
   );

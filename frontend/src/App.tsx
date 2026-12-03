@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { RedireccionInicial, RutaProtegida, SoloInvitados } from './auth/RutaProtegida';
 import { SesionProvider } from './auth/SesionContext';
+import AulasPage from './features/aulas/AulasPage';
 import ActividadDetallePage from './features/catalogo/ActividadDetallePage';
 import CatalogoPage from './features/catalogo/CatalogoPage';
 import ExpedientesPage from './features/expedientes/ExpedientesPage';
@@ -10,6 +11,7 @@ import RecuperarContrasenaPage from './features/recuperacion/RecuperarContrasena
 import PanelAdmin from './features/panel/PanelAdmin';
 import { PanelAlumno, PanelDocente, PanelPersonal } from './features/panel/PanelesRol';
 import ParametrosPage from './features/parametros/ParametrosPage';
+import PeriodosPage from './features/periodos/PeriodosPage';
 import RegisterPage from './features/registro/RegisterPage';
 import TalleresPage from './features/talleres/TalleresPage';
 
@@ -30,6 +32,8 @@ export default function App() {
 
           <Route path="/admin" element={<RutaProtegida roles={['Administrador']}><PanelAdmin /></RutaProtegida>} />
           <Route path="/admin/parametros" element={<RutaProtegida roles={['Administrador']}><ParametrosPage /></RutaProtegida>} />
+          <Route path="/admin/periodos" element={<RutaProtegida roles={['Administrador']}><PeriodosPage /></RutaProtegida>} />
+          <Route path="/aulas" element={<RutaProtegida roles={['Administrador', 'Personal']}><AulasPage /></RutaProtegida>} />
           <Route path="/alumno"element={<RutaProtegida roles={['Alumno']}><PanelAlumno /></RutaProtegida>} />
           <Route path="/alumno/inscripciones" element={<RutaProtegida roles={['Alumno']}><MisInscripcionesPage /></RutaProtegida>} />
           <Route path="/docente"element={<RutaProtegida roles={['Docente']}><PanelDocente /></RutaProtegida>} />
