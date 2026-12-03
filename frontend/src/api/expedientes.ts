@@ -22,9 +22,18 @@ export interface ExpedienteDTO {
   alumno: { id_usuario: number; matricula: string | null; nombre: string; correo: string; activo: boolean };
   /** Talleres con dictamen 'Acreditado'; lo cuenta el servidor. */
   creditos_acumulados: number;
+  /** PARAMETRO_SISTEMA.creditos_requeridos. */
+  creditos_requeridos: number;
+  /** acumulados >= requeridos (SCRUM-36). */
+  liberado: boolean;
+  /** null = aún no se emite. */
+  constancia: { folio: string; fecha_emision: string; url_pdf: string } | null;
   historial: HistorialItemDTO[];
 }
 
 /** GET /expedientes/:matricula (Administrador y Personal). 404 NOT_FOUND si no existe. */
+/** GET /expedientes/me (Alumno · SCRUM-32): su propio expediente. */
+export const obtenerMiExpediente = (): Promise<ExpedienteDTO> => apiGet<ExpedienteDTO>('/expedientes/me');
+
 export const buscarExpediente = (matricula: string): Promise<ExpedienteDTO> =>
   apiGet<ExpedienteDTO>(`/expedientes/${encodeURIComponent(matricula)}`);

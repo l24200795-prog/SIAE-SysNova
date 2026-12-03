@@ -240,7 +240,33 @@ INSERT IGNORE INTO PARAMETRO_SISTEMA (clave, valor, descripcion) VALUES
   ('folio_consecutivo',    '1',         'Número consecutivo de la próxima constancia'),
   ('folio_ultimo_emitido', '0',         'Último número de folio emitido (solo lectura)'),
   ('firma_nombre',         'Por definir', 'Nombre de quien firma las constancias'),
-  ('firma_cargo',          'Jefatura del Departamento de Actividades Extraescolares', 'Cargo de quien firma las constancias');
+  ('firma_cargo',          'Jefatura del Departamento de Actividades Extraescolares', 'Cargo de quien firma las constancias'),
+  ('creditos_requeridos',  '2',         'Talleres acreditados que necesita un alumno para quedar Liberado (SCRUM-36)');
+
+-- -----------------------------------------------------------------------------
+-- CONSTANCIA (SCRUM-37 / SCRUM-38 · RN-005). Una por alumno liberado.
+--  - folio: prefijo + consecutivo de PARAMETRO_SISTEMA, asignado dentro de una
+--    transacción con SELECT ... FOR UPDATE (sin huecos ni duplicados).
+--  - codigo_verificacion: valor aleatorio que va en el QR (?h=...). Sin él, la
+--    verificación pública responde 404, así no se pueden enumerar folios.
+--  - creditos_acumulados: foto del expediente al momento de emitir.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS CONSTANCIA (
+  id_constancia       INT          NOT NULL AUTO_INCREMENT,
+  folio               VARCHAR(50)  NOT NULL,
+  id_alumno           INT          NOT NULL,
+  id_emisor           INT          NOT NULL,
+  creditos_acumulados INT          NOT NULL,
+  codigo_verificacion VARCHAR(64)  NOT NULL,
+  fecha_emision       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  CONSTRAINT PK_constancia PRIMARY KEY (id_constancia),
+  CONSTRAINT UK_constancia_folio UNIQUE (folio),
+  CONSTRAINT UK_constancia_alumno UNIQUE (id_alumno),
+  CONSTRAINT FK_constancia_alumno FOREIGN KEY (id_alumno) REFERENCES USUARIO (id_usuario),
+  CONSTRAINT FK_constancia_emisor FOREIGN KEY (id_emisor) REFERENCES USUARIO (id_usuario),
+  CONSTRAINT CK_constancia_creditos CHECK (creditos_acumulados >= 0)
+) ENGINE = InnoDB;
 
 -- -----------------------------------------------------------------------------
 -- Usuario de aplicación con privilegios mínimos (ajusta la contraseña y cópiala
