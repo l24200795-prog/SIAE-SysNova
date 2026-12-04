@@ -745,6 +745,20 @@ export const avanceGrupoItemDtoSchema = avanceDtoSchema.extend({
 });
 export type AvanceGrupoItemDTO = z.infer<typeof avanceGrupoItemDtoSchema>;
 
+/**
+ * GET /api/v1/evaluador/pendientes (SCRUM-35 · HU-005A · solo Administrador y Personal)
+ * Bandeja de evaluación oficial: TODAS las inscripciones 'Activa' de periodos
+ * 'Activo' o 'Cerrado' (las que el motor puede evaluar), con su taller y avance.
+ * Solo lectura; la evaluación sigue siendo POST /inscripciones/:id/evaluar.
+ */
+export const pendienteEvaluacionDtoSchema = avanceGrupoItemDtoSchema.extend({
+  id_actividad: z.number().int(),
+  actividad: z.string(),
+  periodo: z.string(),
+  periodo_estado: estadoPeriodoSchema,
+});
+export type PendienteEvaluacionDTO = z.infer<typeof pendienteEvaluacionDtoSchema>;
+
 /** Respuesta de POST /inscripciones/:id/evaluar: dictamen + saldo del alumno (SCRUM-35/36). */
 export const evaluacionDtoSchema = z.object({
   avance: avanceDtoSchema,
@@ -982,6 +996,7 @@ export const API_ROUTES = [
   // MOD-003 Evaluador
   { method: 'PUT', path: '/api/v1/inscripciones/:id/avance', modulo: 'MOD-003', ticket: 'SCRUM-34', roles: ['Administrador', 'Personal', 'Docente'], propiedad: true, body: 'registrarAvanceSchema', descripcion: 'Captura asistencia/evidencia; Docente solo en sus talleres asignados. No cambia estatus_credito' },
   { method: 'GET', path: '/api/v1/actividades/:id/avance', modulo: 'MOD-003', ticket: 'SCRUM-34', roles: ['Administrador', 'Personal', 'Docente'], propiedad: true, descripcion: 'Alumnos del taller con su avance; Docente solo en sus talleres' },
+  { method: 'GET', path: '/api/v1/evaluador/pendientes', modulo: 'MOD-003', ticket: 'SCRUM-35', roles: STAFF, descripcion: 'Bandeja: inscripciones Activa de periodos Activo/Cerrado pendientes de evaluación oficial' },
   { method: 'POST', path: '/api/v1/inscripciones/:id/evaluar', modulo: 'MOD-003', ticket: 'SCRUM-35', roles: STAFF, body: 'evaluarInscripcionSchema', descripcion: 'Evaluación oficial: el motor calcula estatus_credito y saldo (RN-003, RN-004)' },
   { method: 'POST', path: '/api/v1/evaluador/constancias/:id_alumno', modulo: 'MOD-003', ticket: 'SCRUM-37', roles: STAFF, body: 'generarConstanciaBodySchema', descripcion: 'Genera constancia PDF con folio consecutivo y QR (RN-005)' },
   { method: 'GET', path: '/api/v1/evaluador/constancias/:folio/pdf', modulo: 'MOD-003', ticket: 'SCRUM-37', roles: 'authenticated', propiedad: true, descripcion: 'PDF de la constancia; staff o el alumno dueño (anti-IDOR)' },

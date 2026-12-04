@@ -20,6 +20,14 @@ export interface AvanceGrupoItemDTO extends AvanceDTO {
   estado: EstadoInscripcion;
 }
 
+/** Bandeja de evaluación (espejo de pendienteEvaluacionDtoSchema). */
+export interface PendienteEvaluacionDTO extends AvanceGrupoItemDTO {
+  id_actividad: number;
+  actividad: string;
+  periodo: string;
+  periodo_estado: 'Programado' | 'Activo' | 'Cerrado';
+}
+
 export interface EvaluacionDTO {
   avance: AvanceDTO;
   asistencia_minima: number;
@@ -50,6 +58,10 @@ export interface VerificacionConstanciaDTO {
 /** GET /actividades/:id/avance (staff o docente responsable). */
 export const listarAvanceGrupo = (id_actividad: number): Promise<AvanceGrupoItemDTO[]> =>
   apiGet<AvanceGrupoItemDTO[]>(`/actividades/${id_actividad}/avance`);
+
+/** GET /evaluador/pendientes (Administrador y Personal): inscripciones por evaluar de todos los talleres. */
+export const listarPendientesEvaluacion = (): Promise<PendienteEvaluacionDTO[]> =>
+  apiGet<PendienteEvaluacionDTO[]>('/evaluador/pendientes');
 
 /** PUT /inscripciones/:id/avance. Solo métricas; el dictamen lo da la evaluación oficial. */
 export const registrarAvance = (

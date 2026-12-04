@@ -17,7 +17,7 @@ import { aulasRouter } from './modules/mod002-configuracion/aulas.routes';
 import { parametrosRouter } from './modules/mod002-configuracion/parametros.routes';
 import { periodosRouter } from './modules/mod002-configuracion/periodos.routes';
 import { solicitudActividadRouter, solicitudesRouter } from './modules/mod002-configuracion/solicitudes.routes';
-import { avanceActividadRouter, avanceInscripcionRouter } from './modules/mod003-evaluador/avance.routes';
+import { avanceActividadRouter, avanceInscripcionRouter, pendientesRouter } from './modules/mod003-evaluador/avance.routes';
 import { constanciasRouter, verificacionRouter } from './modules/mod003-evaluador/constancias.routes';
 import { expedientesRouter } from './modules/mod003-evaluador/expedientes.routes';
 import { materialesActividadRouter, materialesRouter } from './modules/mod004-materiales/materiales.routes';
@@ -83,6 +83,7 @@ export const createApp = (): Express => {
   app.use(`${env.API_PREFIX}/inscripciones`, avanceInscripcionRouter); // MOD-003 · SCRUM-34 (avance), SCRUM-35 (evaluar)
   app.use(`${env.API_PREFIX}/inscripciones`, inscripcionesRouter); // MOD-001 · SCRUM-30 (alta), SCRUM-31 (mis inscripciones, baja)
   app.use(`${env.API_PREFIX}/expedientes`, expedientesRouter); // MOD-003 · SCRUM-27 (ventanilla), SCRUM-32 (/me)
+  app.use(`${env.API_PREFIX}/evaluador/pendientes`, pendientesRouter); // MOD-003 · SCRUM-35 (bandeja de evaluación, HU-005A)
   app.use(`${env.API_PREFIX}/evaluador/constancias`, constanciasRouter); // MOD-003 · SCRUM-37 (emisión y PDF)
   app.use(`${env.API_PREFIX}/public/constancias`, verificacionRouter); // MOD-003 · SCRUM-38 (verificación del QR, público)
   app.use(`${env.API_PREFIX}/materiales`, materialesRouter); // MOD-004 · SCRUM-33 (descarga autenticada)

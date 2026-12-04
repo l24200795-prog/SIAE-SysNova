@@ -5,6 +5,7 @@ import AulasPage from './features/aulas/AulasPage';
 import ActividadDetallePage from './features/catalogo/ActividadDetallePage';
 import CatalogoPage from './features/catalogo/CatalogoPage';
 import MisCreditosPage from './features/creditos/MisCreditosPage';
+import EvaluacionesPage from './features/evaluaciones/EvaluacionesPage';
 import ExpedientesPage from './features/expedientes/ExpedientesPage';
 import MisInscripcionesPage from './features/inscripciones/MisInscripcionesPage';
 import LoginPage from './features/login/LoginPage';
@@ -45,6 +46,7 @@ export default function App() {
           <Route path="/docente/talleres" element={<RutaProtegida roles={['Docente']}><MisTalleresPage /></RutaProtegida>} />
           <Route path="/docente"element={<RutaProtegida roles={['Docente']}><PanelDocente /></RutaProtegida>} />
           <Route path="/personal" element={<RutaProtegida roles={['Personal']}><PanelPersonal /></RutaProtegida>} />
+          <Route path="/evaluaciones" element={<RutaProtegida roles={['Administrador', 'Personal']}><EvaluacionesPage /></RutaProtegida>} />
           <Route path="/expedientes" element={<RutaProtegida roles={['Administrador', 'Personal']}><ExpedientesPage /></RutaProtegida>} />
 
           <Route path="/talleres" element={<RutaProtegida roles={['Administrador', 'Personal']}><TalleresPage /></RutaProtegida>} />

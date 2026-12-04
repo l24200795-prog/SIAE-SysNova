@@ -199,6 +199,7 @@ export default function PanelAdmin() {
         <TarjetaModulo titulo="Gestión de talleres" descripcion="Crea, edita y desactiva los talleres del semestre." ticket="SCRUM-24" to="/talleres" />
         <TarjetaModulo titulo="Periodos" descripcion="Alta y cambio de estado de periodos escolares." ticket="SCRUM-18" to="/admin/periodos" />
         <TarjetaModulo titulo="Aulas" descripcion="Administra el catálogo de aulas." ticket="SCRUM-19" to="/aulas" />
+        <TarjetaModulo titulo="Evaluaciones pendientes" descripcion="Evaluación oficial de todos los talleres en un solo lugar." ticket="SCRUM-35" to="/evaluaciones" />
         <TarjetaModulo titulo="Parámetros del sistema" descripcion="Límites globales: asistencia mínima, archivos, folios." ticket="SCRUM-25" to="/admin/parametros" />
       </div>
     </PanelLayout>

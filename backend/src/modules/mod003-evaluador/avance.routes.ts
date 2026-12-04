@@ -8,6 +8,9 @@
  *
  *   avanceActividadRouter → /api/v1/actividades
  *     GET  /:id/avance    alumnos del taller con su avance · Administrador, Personal, Docente responsable
+ *
+ *   pendientesRouter → /api/v1/evaluador/pendientes
+ *     GET  /              bandeja de evaluación oficial (todos los talleres) · Administrador y Personal
  */
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middlewares/auth.middleware';
@@ -18,7 +21,7 @@ import {
   idParamsSchema,
   registrarAvanceSchema,
 } from '../../schemas/api.contracts';
-import { capturar, evaluar, grupo } from './avance.controller';
+import { capturar, evaluar, grupo, pendientes } from './avance.controller';
 
 export const avanceInscripcionRouter = Router();
 
@@ -46,3 +49,7 @@ avanceActividadRouter.get(
   validate({ params: idParamsSchema }),
   grupo,
 );
+
+export const pendientesRouter = Router();
+
+pendientesRouter.get('/', requireAuth, requireRole('Administrador', 'Personal'), pendientes);
