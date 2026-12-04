@@ -29,11 +29,11 @@ for (const clave of ['JWT_SECRET', 'COOKIE_SECRET'] as const) {
 }
 
 /**
- * En producción, si no se definen, el frontend publicado es https://siae.vercel.app
+ * En producción, si no se definen, el frontend publicado es https://sysnova-iota.vercel.app
  * (CORS y QR de las constancias). En desarrollo se sigue usando localhost:5173.
  * Una variable definida en el entorno (Render) siempre tiene prioridad.
  */
-const URL_FRONTEND_PRODUCCION = 'https://siae.vercel.app';
+const URL_FRONTEND_PRODUCCION = 'https://sysnova-iota.vercel.app';
 if (process.env.NODE_ENV === 'production') {
   for (const clave of ['CORS_ORIGIN', 'PUBLIC_APP_URL'] as const) {
     if (!process.env[clave]?.trim()) process.env[clave] = URL_FRONTEND_PRODUCCION;
