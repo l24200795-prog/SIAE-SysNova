@@ -1,0 +1,340 @@
+
+/* =====================================
+   CONFIGURACIÓN GENERAL
+===================================== */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    --color-principal: #123b63;
+    --color-secundario: #1d5d8f;
+    --color-fondo: #f3f6fa;
+    --color-blanco: #ffffff;
+    --color-texto: #263445;
+    --color-borde: #dce3eb;
+    --color-verde: #15803d;
+    --color-rojo: #b91c1c;
+}
+
+body {
+    font-family: Arial, Helvetica, sans-serif;
+    background: var(--color-fondo);
+    color: var(--color-texto);
+    line-height: 1.6;
+}
+
+/* =====================================
+   ENCABEZADO
+===================================== */
+
+.encabezado {
+    background: var(--color-principal);
+    color: var(--color-blanco);
+    padding: 24px 0;
+}
+
+.contenedor {
+    width: 92%;
+    max-width: 1200px;
+    margin: auto;
+}
+
+.encabezado h1 {
+    font-size: 30px;
+    letter-spacing: 2px;
+}
+
+.encabezado p {
+    font-size: 14px;
+    opacity: 0.9;
+}
+
+/* =====================================
+   CONTENIDO PRINCIPAL
+===================================== */
+
+.principal {
+    padding-top: 35px;
+    padding-bottom: 50px;
+}
+
+.titulo-seccion {
+    margin-bottom: 25px;
+}
+
+.titulo-seccion h2 {
+    font-size: 27px;
+    color: var(--color-principal);
+    margin-bottom: 8px;
+}
+
+.titulo-seccion p {
+    color: #64748b;
+}
+
+/* =====================================
+   PANEL DE INFORMACIÓN
+===================================== */
+
+.panel-informacion,
+.panel-evaluacion,
+.panel-formulario,
+.resultado {
+    background: var(--color-blanco);
+    border: 1px solid var(--color-borde);
+    border-radius: 12px;
+    padding: 25px;
+    margin-bottom: 25px;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+}
+
+.panel-informacion h3,
+.panel-evaluacion h3,
+.panel-formulario h3,
+.resultado h3 {
+    color: var(--color-principal);
+    margin-bottom: 18px;
+}
+
+.reglas {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+}
+
+.regla {
+    background: #edf4fa;
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+}
+
+.regla .valor {
+    display: block;
+    color: var(--color-secundario);
+    font-size: 28px;
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+
+/* =====================================
+   ENCABEZADO DE TABLA
+===================================== */
+
+.encabezado-panel {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.encabezado-panel p {
+    color: #64748b;
+    font-size: 14px;
+}
+
+/* =====================================
+   TABLA
+===================================== */
+
+.tabla-contenedor {
+    width: 100%;
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 650px;
+}
+
+thead {
+    background: var(--color-principal);
+    color: var(--color-blanco);
+}
+
+th,
+td {
+    padding: 15px;
+    text-align: left;
+    border-bottom: 1px solid var(--color-borde);
+}
+
+th {
+    font-size: 14px;
+}
+
+td {
+    font-size: 14px;
+}
+
+tbody tr:hover {
+    background: #f8fafc;
+}
+
+/* =====================================
+   BOTONES
+===================================== */
+
+button {
+    border: none;
+    border-radius: 7px;
+    padding: 11px 18px;
+    background: var(--color-secundario);
+    color: var(--color-blanco);
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+button:hover {
+    background: var(--color-principal);
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.btn-secundario {
+    background: #64748b;
+}
+
+.btn-secundario:hover {
+    background: #475569;
+}
+
+/* =====================================
+   FORMULARIO
+===================================== */
+
+.campo {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.campo label {
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.campo input[type="number"] {
+    width: 100%;
+    max-width: 350px;
+    padding: 12px;
+    border: 1px solid var(--color-borde);
+    border-radius: 7px;
+    font-size: 15px;
+}
+
+.campo input:focus {
+    outline: 2px solid #93c5fd;
+    border-color: var(--color-secundario);
+}
+
+.campo-checkbox {
+    flex-direction: row;
+    align-items: center;
+}
+
+.campo-checkbox input {
+    width: 18px;
+    height: 18px;
+}
+
+.datos-alumno {
+    background: #edf4fa;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 22px;
+}
+
+.acciones-formulario {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+/* =====================================
+   MENSAJES Y RESULTADOS
+===================================== */
+
+.mensaje {
+    display: none;
+    padding: 12px;
+    border-radius: 7px;
+    margin-bottom: 15px;
+}
+
+.mensaje.exito {
+    display: block;
+    background: #dcfce7;
+    color: #166534;
+}
+
+.mensaje.error {
+    display: block;
+    background: #fee2e2;
+    color: var(--color-rojo);
+}
+
+.resultado {
+    border-left: 5px solid var(--color-verde);
+}
+
+.resultado p {
+    margin-bottom: 8px;
+}
+
+.cargando {
+    padding: 20px;
+    text-align: center;
+    color: #64748b;
+}
+
+/* =====================================
+   PIE DE PÁGINA
+===================================== */
+
+.pie {
+    background: var(--color-principal);
+    color: var(--color-blanco);
+    text-align: center;
+    padding: 18px;
+    font-size: 13px;
+}
+
+/* =====================================
+   DISEÑO RESPONSIVO
+===================================== */
+
+@media (max-width: 700px) {
+
+    .reglas {
+        grid-template-columns: 1fr;
+    }
+
+    .encabezado-panel {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .titulo-seccion h2 {
+        font-size: 22px;
+    }
+
+    .panel-informacion,
+    .panel-evaluacion,
+    .panel-formulario,
+    .resultado {
+        padding: 18px;
+    }
+
+}

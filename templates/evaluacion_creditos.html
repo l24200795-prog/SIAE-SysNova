@@ -1,0 +1,378 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Evaluación de créditos | SIAE</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/estilos.css') }}"
+    >
+</head>
+
+<body>
+
+    <!-- ENCABEZADO -->
+    <header class="encabezado">
+        <div class="contenedor">
+            <h1>SIAE</h1>
+            <p>Sistema Integral de Actividades Extraescolares</p>
+        </div>
+    </header>
+
+
+    <main class="contenedor principal">
+
+        <!-- =================================
+             INICIO DE SESIÓN
+        ================================== -->
+
+        <section id="panel-login" class="panel-formulario">
+
+            <div class="titulo-seccion">
+                <h2>Inicio de sesión</h2>
+
+                <p>
+                    Ingresa con tu cuenta institucional
+                    para acceder al módulo de evaluación.
+                </p>
+            </div>
+
+            <div
+                id="mensaje-login"
+                class="mensaje"
+                role="alert"
+                aria-live="polite">
+            </div>
+
+            <form id="form-login">
+
+                <div class="campo">
+
+                    <label for="correo-login">
+                        Correo institucional
+                    </label>
+
+                    <input
+                        type="email"
+                        id="correo-login"
+                        placeholder="responsable@siae.edu.mx"
+                        autocomplete="username"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="campo">
+
+                    <label for="password-login">
+                        Contraseña
+                    </label>
+
+                    <input
+                        type="password"
+                        id="password-login"
+                        placeholder="Ingresa tu contraseña"
+                        autocomplete="current-password"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="acciones-formulario">
+
+                    <button
+                        type="submit"
+                        id="btn-login">
+                        Iniciar sesión
+                    </button>
+
+                </div>
+
+            </form>
+
+        </section>
+
+
+        <!-- =================================
+             MÓDULO DE EVALUACIÓN
+        ================================== -->
+
+        <div id="contenido-modulo" hidden>
+
+            <!-- INFORMACIÓN DEL USUARIO -->
+
+            <section class="panel-informacion">
+
+                <div class="encabezado-panel">
+
+                    <div>
+                        <h3>Sesión iniciada</h3>
+
+                        <p id="usuario-sesion"></p>
+
+                    </div>
+
+                    <button
+                        type="button"
+                        id="btn-cerrar-sesion"
+                        class="btn-secundario">
+                        Cerrar sesión
+                    </button>
+
+                </div>
+
+            </section>
+
+
+            <!-- TÍTULO -->
+
+            <section class="titulo-seccion">
+
+                <h2>Motor de Evaluación de Créditos</h2>
+
+                <p>
+                    Evalúa el cumplimiento de asistencia y evidencias
+                    de los alumnos inscritos en las actividades
+                    extraescolares.
+                </p>
+
+            </section>
+
+
+            <!-- REGLAS DE ACREDITACIÓN -->
+
+            <section class="panel-informacion">
+
+                <h3>Reglas de acreditación</h3>
+
+                <div class="reglas">
+
+                    <div class="regla">
+                        <span class="valor">80%</span>
+                        <span>Asistencia mínima</span>
+                    </div>
+
+                    <div class="regla">
+                        <span class="valor">1</span>
+                        <span>Crédito por actividad acreditada</span>
+                    </div>
+
+                    <div class="regla">
+                        <span class="valor">Sí</span>
+                        <span>Evidencia obligatoria</span>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- LISTADO DE INSCRIPCIONES -->
+
+            <section class="panel-evaluacion">
+
+                <div class="encabezado-panel">
+
+                    <div>
+
+                        <h3>Inscripciones pendientes de evaluación</h3>
+
+                        <p>
+                            Selecciona una inscripción para evaluar
+                            al alumno.
+                        </p>
+
+                    </div>
+
+                    <button
+                        id="btn-recargar"
+                        type="button">
+                        Recargar
+                    </button>
+
+                </div>
+
+
+                <div
+                    id="mensaje"
+                    class="mensaje"
+                    role="status"
+                    aria-live="polite">
+                </div>
+
+
+                <div
+                    id="cargando"
+                    class="cargando"
+                    hidden>
+                    Cargando inscripciones...
+                </div>
+
+
+                <div class="tabla-contenedor">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>Alumno</th>
+                                <th>Actividad</th>
+                                <th>Estado</th>
+                                <th>Créditos</th>
+                                <th>Acción</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="lista-inscripciones">
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </section>
+
+
+            <!-- FORMULARIO DE EVALUACIÓN -->
+
+            <section
+                id="panel-formulario"
+                class="panel-formulario"
+                hidden>
+
+                <h3>Evaluar inscripción</h3>
+
+
+                <div class="datos-alumno">
+
+                    <p>
+                        <strong>Alumno:</strong>
+                        <span id="alumno-seleccionado"></span>
+                    </p>
+
+                    <p>
+                        <strong>Actividad:</strong>
+                        <span id="actividad-seleccionada"></span>
+                    </p>
+
+                </div>
+
+
+                <form id="form-evaluacion">
+
+                    <input
+                        type="hidden"
+                        id="id-inscripcion"
+                    >
+
+
+                    <div class="campo">
+
+                        <label for="porcentaje-asistencia">
+                            Porcentaje de asistencia
+                        </label>
+
+                        <input
+                            type="number"
+                            id="porcentaje-asistencia"
+                            min="0"
+                            max="100"
+                            step="0.01"
+                            placeholder="Ej. 85"
+                            required
+                        >
+
+                    </div>
+
+
+                    <div class="campo campo-checkbox">
+
+                        <input
+                            type="checkbox"
+                            id="evidencia-cumplida"
+                        >
+
+                        <label for="evidencia-cumplida">
+                            El alumno cumplió con la evidencia requerida.
+                        </label>
+
+                    </div>
+
+
+                    <div class="acciones-formulario">
+
+                        <button
+                            type="submit"
+                            id="btn-evaluar">
+                            Evaluar inscripción
+                        </button>
+
+                        <button
+                            type="button"
+                            id="btn-cancelar"
+                            class="btn-secundario">
+                            Cancelar
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </section>
+
+
+            <!-- RESULTADO -->
+
+            <section
+                id="resultado-evaluacion"
+                class="resultado"
+                hidden>
+
+                <h3>Resultado de evaluación</h3>
+
+                <p id="resultado-mensaje"></p>
+
+                <p id="resultado-creditos"></p>
+
+            </section>
+
+        </div>
+
+    </main>
+
+
+    <!-- PIE DE PÁGINA -->
+
+    <footer class="pie">
+
+        <p>
+            SIAE | Sistema Integral de Actividades Extraescolares
+        </p>
+
+    </footer>
+
+
+    <!-- CONFIGURACIÓN PÚBLICA DE SUPABASE -->
+
+   <script>
+    window.SUPABASE_CONFIG = {
+        url: {{ supabase_url | tojson }},
+        anonKey: {{ supabase_anon_key | tojson }}
+    };
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script src="{{ url_for('static', filename='js/supabase.js') }}"></script>
+
+<script src="{{ url_for('static', filename='js/evaluacion_creditos.js') }}"></script>
+
+</body>
+</html>
+
