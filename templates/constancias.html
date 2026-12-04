@@ -1,0 +1,174 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Mis constancias | SIAE</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/estilos.css') }}"
+    >
+
+    <style>
+        .constancias-contenedor {
+            max-width: 1100px;
+            margin: 35px auto;
+            padding: 20px;
+        }
+
+        .constancias-encabezado {
+            margin-bottom: 25px;
+        }
+
+        .constancias-lista {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .constancia-card {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            padding: 22px;
+            box-shadow: 0 3px 10px rgba(0,0,0,.06);
+        }
+
+        .constancia-card h3 {
+            margin-top: 0;
+        }
+
+        .estado-constancia {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .estado-liberado {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .estado-proceso {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .estado-emitida {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .btn-constancia {
+            display: block;
+            width: 100%;
+            border: none;
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 15px;
+            cursor: pointer;
+            font-weight: bold;
+            background: #166534;
+            color: white;
+        }
+
+        .btn-constancia:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        .mensaje-constancias {
+            padding: 14px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .mensaje-error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .mensaje-exito {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .constancia-folio {
+            font-weight: bold;
+            overflow-wrap: anywhere;
+        }
+
+        .constancia-volver {
+            display: inline-block;
+            margin-top: 25px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header class="encabezado">
+        <h1>SIAE</h1>
+        <p>Sistema Integral de Actividades Extraescolares</p>
+    </header>
+
+    <main class="constancias-contenedor">
+
+        <section class="constancias-encabezado">
+            <h2>Mis constancias</h2>
+            <p>
+                Consulta el estado de tus expedientes y genera tus
+                constancias cuando hayas cumplido los créditos requeridos.
+            </p>
+        </section>
+
+        <div
+            id="mensaje"
+            class="mensaje-constancias"
+            role="status"
+            aria-live="polite"
+            hidden
+        ></div>
+
+        <section>
+            <h3>Actividades acreditadas</h3>
+
+            <div id="lista-constancias" class="constancias-lista">
+                <p>Cargando información...</p>
+            </div>
+        </section>
+
+        <a
+            href="{{ url_for('evaluacion_creditos') }}"
+            class="constancia-volver"
+        >
+            Volver a evaluación de créditos
+        </a>
+
+    </main>
+
+   <!-- Configuración de Supabase enviada por Flask -->
+<script>
+    window.SUPABASE_CONFIG = {
+        url: {{ supabase_url | tojson }},
+        anonKey: {{ supabase_anon_key | tojson }}
+    };
+</script>
+
+<!-- Biblioteca oficial de Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<!-- Inicialización del cliente -->
+<script src="{{ url_for('static', filename='js/supabase.js') }}"></script>
+
+<!-- Módulo de constancias -->
+<script src="{{ url_for('static', filename='js/constancias.js') }}"></script>
+
+</body>
+</html>

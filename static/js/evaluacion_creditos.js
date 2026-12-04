@@ -1,8 +1,7 @@
 
-
 /* =========================================
    SIAE - EVALUACIÓN DE CRÉDITOS
-   Autenticación + Evaluación
+   Autenticación + Evaluación + HU-005B
 ========================================= */
 
 
@@ -23,7 +22,6 @@ const db = window.db;
    ELEMENTOS HTML
 ========================================= */
 
-// Inicio de sesión
 const panelLogin = document.getElementById("panel-login");
 const formularioLogin = document.getElementById("form-login");
 const correoLogin = document.getElementById("correo-login");
@@ -31,18 +29,15 @@ const passwordLogin = document.getElementById("password-login");
 const btnLogin = document.getElementById("btn-login");
 const mensajeLogin = document.getElementById("mensaje-login");
 
-// Módulo
 const contenidoModulo = document.getElementById("contenido-modulo");
 const usuarioSesion = document.getElementById("usuario-sesion");
 const btnCerrarSesion = document.getElementById("btn-cerrar-sesion");
 
-// Inscripciones
 const listaInscripciones = document.getElementById("lista-inscripciones");
 const mensaje = document.getElementById("mensaje");
 const cargando = document.getElementById("cargando");
 const btnRecargar = document.getElementById("btn-recargar");
 
-// Formulario de evaluación
 const panelFormulario = document.getElementById("panel-formulario");
 const formulario = document.getElementById("form-evaluacion");
 const idInscripcion = document.getElementById("id-inscripcion");
@@ -54,7 +49,6 @@ const btnEvaluar = document.getElementById("btn-evaluar");
 const alumnoSeleccionado = document.getElementById("alumno-seleccionado");
 const actividadSeleccionada = document.getElementById("actividad-seleccionada");
 
-// Resultado
 const resultadoEvaluacion = document.getElementById("resultado-evaluacion");
 const resultadoMensaje = document.getElementById("resultado-mensaje");
 const resultadoCreditos = document.getElementById("resultado-creditos");
@@ -181,9 +175,7 @@ async function verificarUsuario() {
     }
 
     if (!data.user) {
-        throw new Error(
-            "No existe una sesión autenticada."
-        );
+        throw new Error("No existe una sesión autenticada.");
     }
 
     usuarioActual = data.user;
@@ -202,11 +194,7 @@ async function verificarUsuario() {
         .single();
 
     if (errorPerfil) {
-        console.error(
-            "Error al consultar perfil SIAE:",
-            errorPerfil
-        );
-
+        console.error("Error al consultar perfil SIAE:", errorPerfil);
         throw new Error(
             `Error al consultar el perfil SIAE: ${errorPerfil.message}`
         );
@@ -219,16 +207,10 @@ async function verificarUsuario() {
     }
 
     if (!perfil.activo) {
-        throw new Error(
-            "Tu cuenta SIAE está desactivada."
-        );
+        throw new Error("Tu cuenta SIAE está desactivada.");
     }
 
-    const rolesPermitidos = [
-        "DOCENTE",
-        "COORDINADOR",
-        "ADMIN"
-    ];
+    const rolesPermitidos = ["DOCENTE", "COORDINADOR", "ADMIN"];
 
     if (!rolesPermitidos.includes(perfil.rol)) {
         throw new Error(
@@ -256,9 +238,7 @@ async function iniciarSesion(evento) {
     const password = passwordLogin.value;
 
     if (!correo || !password) {
-        mostrarMensajeLogin(
-            "Ingresa tu correo y contraseña."
-        );
+        mostrarMensajeLogin("Ingresa tu correo y contraseña.");
         return;
     }
 
@@ -276,16 +256,8 @@ async function iniciarSesion(evento) {
             password: password
         });
 
-        // MOSTRAR ERROR REAL DE SUPABASE
-
         if (error) {
-
-            console.error("ERROR REAL DE SUPABASE:", {
-                message: error.message,
-                status: error.status,
-                code: error.code
-            });
-
+            console.error("ERROR REAL DE SUPABASE:", error);
             throw new Error(
                 `Supabase (${error.status ?? "sin estado"}): ${error.message}`
             );
@@ -298,13 +270,6 @@ async function iniciarSesion(evento) {
         }
 
         autenticado = true;
-
-        console.log(
-            "Autenticación correcta. UUID:",
-            data.user.id
-        );
-
-        // Verificar perfil y permisos SIAE
 
         const perfil = await verificarUsuario();
 
@@ -319,19 +284,13 @@ async function iniciarSesion(evento) {
 
     } catch (error) {
 
-        console.error(
-            "ERROR DURANTE EL INICIO DE SESIÓN:",
-            error
-        );
+        console.error("ERROR DURANTE EL INICIO DE SESIÓN:", error);
 
         if (autenticado) {
             const { error: errorCierre } = await db.auth.signOut();
 
             if (errorCierre) {
-                console.error(
-                    "Error al cerrar sesión no autorizada:",
-                    errorCierre
-                );
+                console.error("Error al cerrar sesión:", errorCierre);
             }
         }
 
@@ -341,8 +300,7 @@ async function iniciarSesion(evento) {
         mostrarLogin();
 
         mostrarMensajeLogin(
-            error.message ||
-            "No fue posible iniciar sesión."
+            error.message || "No fue posible iniciar sesión."
         );
 
     } finally {
@@ -377,10 +335,16 @@ async function cerrarSesion() {
         cerrarFormulario();
 
         listaInscripciones.innerHTML = "";
-
         usuarioSesion.textContent = "";
 
         resultadoEvaluacion.hidden = true;
+        resultadoEvaluacion.className = "";
+
+        const detalle = document.getElementById("resultado-detalle");
+
+        if (detalle) {
+            detalle.remove();
+        }
 
         ocultarMensaje();
         ocultarMensajeLogin();
@@ -434,10 +398,7 @@ async function recuperarSesion() {
 
     } catch (error) {
 
-        console.error(
-            "Error al recuperar sesión:",
-            error
-        );
+        console.error("Error al recuperar sesión:", error);
 
         await db.auth.signOut();
 
@@ -447,8 +408,7 @@ async function recuperarSesion() {
         mostrarLogin();
 
         mostrarMensajeLogin(
-            error.message ||
-            "No fue posible recuperar tu sesión."
+            error.message || "No fue posible recuperar tu sesión."
         );
 
     }
@@ -462,10 +422,7 @@ async function recuperarSesion() {
 async function cargarInscripciones() {
 
     if (!perfilActual) {
-        mostrarMensaje(
-            "No hay un usuario autorizado.",
-            "error"
-        );
+        mostrarMensaje("No hay un usuario autorizado.", "error");
         return;
     }
 
@@ -473,13 +430,9 @@ async function cargarInscripciones() {
     mostrarCargando(true);
 
     listaInscripciones.innerHTML = "";
-
     panelFormulario.hidden = true;
-    resultadoEvaluacion.hidden = true;
 
     try {
-
-        // Obtener periodo activo
 
         const { data: periodo, error: errorPeriodo } = await db
             .from("periodo")
@@ -492,14 +445,9 @@ async function cargarInscripciones() {
         }
 
         if (!periodo) {
-            mostrarMensaje(
-                "No existe un periodo activo.",
-                "info"
-            );
+            mostrarMensaje("No existe un periodo activo.", "info");
             return;
         }
-
-        // Consultar inscripciones del periodo activo
 
         const { data: inscripciones, error } = await db
             .from("inscripcion")
@@ -514,9 +462,7 @@ async function cargarInscripciones() {
                 creditos_otorgados
             `)
             .eq("id_periodo", periodo.id_periodo)
-            .order("id_inscripcion", {
-                ascending: true
-            });
+            .order("id_inscripcion", { ascending: true });
 
         if (error) {
             throw error;
@@ -529,8 +475,6 @@ async function cargarInscripciones() {
             );
             return;
         }
-
-        // Obtener alumnos y actividades
 
         const tarjetas = await Promise.all(
 
@@ -551,6 +495,7 @@ async function cargarInscripciones() {
                         .from("actividad")
                         .select("nombre")
                         .eq("id_actividad", inscripcion.id_actividad)
+                        .eq("id_periodo", inscripcion.id_periodo)
                         .maybeSingle()
 
                 ]);
@@ -565,14 +510,8 @@ async function cargarInscripciones() {
 
                 return {
                     ...inscripcion,
-
-                    alumno:
-                        respuestaAlumno.data?.nombre ??
-                        "Alumno no disponible",
-
-                    actividad:
-                        respuestaActividad.data?.nombre ??
-                        "Actividad no disponible"
+                    alumno: respuestaAlumno.data?.nombre ?? "Alumno no disponible",
+                    actividad: respuestaActividad.data?.nombre ?? "Actividad no disponible"
                 };
 
             })
@@ -583,10 +522,7 @@ async function cargarInscripciones() {
 
     } catch (error) {
 
-        console.error(
-            "Error al cargar inscripciones:",
-            error
-        );
+        console.error("Error al cargar inscripciones:", error);
 
         mostrarMensaje(
             `No fue posible cargar las inscripciones: ${error.message}`,
@@ -617,51 +553,47 @@ function mostrarInscripciones(inscripciones) {
             inscripcion.estado === "Inscrito" &&
             Number(inscripcion.creditos_otorgados ?? 0) === 0;
 
-        fila.innerHTML = `
+        const puedeVerResultado =
+            inscripcion.estado === "Acreditado";
 
-            <td>
-                ${escaparHTML(inscripcion.alumno)}
-            </td>
-
-            <td>
-                ${escaparHTML(inscripcion.actividad)}
-            </td>
-
-            <td>
-                ${escaparHTML(inscripcion.estado)}
-            </td>
-
-            <td>
-                ${Number(inscripcion.creditos_otorgados ?? 0)}
-            </td>
-
-            <td>
-                ${
-                    puedeEvaluar
-                    ? `
-                        <button
-                            type="button"
-                            class="btn-evaluar-inscripcion">
-                            Evaluar
-                        </button>
-                    `
-                    : `
-                        <span>
-                            ${escaparHTML(inscripcion.estado)}
-                        </span>
-                    `
-                }
-            </td>
-
+        let botonHTML = `
+            <span>${escaparHTML(inscripcion.estado)}</span>
         `;
 
         if (puedeEvaluar) {
+            botonHTML = `
+                <button
+                    type="button"
+                    class="btn-evaluar-inscripcion">
+                    Evaluar
+                </button>
+            `;
+        } else if (puedeVerResultado) {
+            botonHTML = `
+                <button
+                    type="button"
+                    class="btn-ver-resultado">
+                    Ver resultado
+                </button>
+            `;
+        }
 
-            fila.querySelector("button").addEventListener(
-                "click",
-                () => abrirFormulario(inscripcion)
-            );
+        fila.innerHTML = `
+            <td>${escaparHTML(inscripcion.alumno)}</td>
+            <td>${escaparHTML(inscripcion.actividad)}</td>
+            <td>${escaparHTML(inscripcion.estado)}</td>
+            <td>${Number(inscripcion.creditos_otorgados ?? 0)}</td>
+            <td>${botonHTML}</td>
+        `;
 
+        if (puedeEvaluar) {
+            fila.querySelector(".btn-evaluar-inscripcion")
+                .addEventListener("click", () => abrirFormulario(inscripcion));
+        }
+
+        if (puedeVerResultado) {
+            fila.querySelector(".btn-ver-resultado")
+                .addEventListener("click", () => consultarResultado(inscripcion));
         }
 
         listaInscripciones.appendChild(fila);
@@ -679,18 +611,14 @@ function abrirFormulario(inscripcion) {
 
     formulario.reset();
 
-    idInscripcion.value =
-        inscripcion.id_inscripcion;
+    idInscripcion.value = inscripcion.id_inscripcion;
 
-    alumnoSeleccionado.textContent =
-        inscripcion.alumno;
-
-    actividadSeleccionada.textContent =
-        inscripcion.actividad;
+    alumnoSeleccionado.textContent = inscripcion.alumno;
+    actividadSeleccionada.textContent = inscripcion.actividad;
 
     panelFormulario.hidden = false;
 
-    resultadoEvaluacion.hidden = true;
+    ocultarResultado();
 
     panelFormulario.scrollIntoView({
         behavior: "smooth",
@@ -705,10 +633,25 @@ function abrirFormulario(inscripcion) {
 ========================================= */
 
 function cerrarFormulario() {
-
     formulario.reset();
-
     panelFormulario.hidden = true;
+}
+
+
+/* =========================================
+   OCULTAR RESULTADO
+========================================= */
+
+function ocultarResultado() {
+
+    resultadoEvaluacion.hidden = true;
+    resultadoEvaluacion.className = "";
+
+    const detalle = document.getElementById("resultado-detalle");
+
+    if (detalle) {
+        detalle.remove();
+    }
 
 }
 
@@ -728,10 +671,7 @@ async function evaluarInscripcion(evento) {
     const evidencia = evidenciaCumplida.checked;
 
     if (!Number.isInteger(id) || id <= 0) {
-        mostrarMensaje(
-            "La inscripción seleccionada no es válida.",
-            "error"
-        );
+        mostrarMensaje("La inscripción seleccionada no es válida.", "error");
         return;
     }
 
@@ -753,6 +693,12 @@ async function evaluarInscripcion(evento) {
 
     try {
 
+        console.log("INICIANDO EVALUACIÓN SIAE:", {
+            id,
+            asistencia,
+            evidencia
+        });
+
         const { data, error } = await db.rpc(
             "sp_evaluar_inscripcion",
             {
@@ -762,39 +708,38 @@ async function evaluarInscripcion(evento) {
             }
         );
 
+        console.log("RESPUESTA RPC:", data);
+        console.log("ERROR RPC:", error);
+
         if (error) {
-
-            console.error(
-                "ERROR REAL AL EJECUTAR RPC:",
-                error
-            );
-
             throw new Error(
                 `Error RPC (${error.code ?? "sin código"}): ${error.message}`
             );
         }
 
-        console.log(
-            "Resultado de evaluación:",
-            data
-        );
+        const resultado = Array.isArray(data) ? data[0] : data;
+
+        if (!resultado) {
+            throw new Error(
+                "Supabase no devolvió información de la evaluación."
+            );
+        }
 
         cerrarFormulario();
 
         await cargarInscripciones();
 
-        mostrarResultado(data);
+        await consultarResultado(
+            { id_inscripcion: id },
+            resultado
+        );
 
     } catch (error) {
 
-        console.error(
-            "Error al evaluar inscripción:",
-            error
-        );
+        console.error("ERROR AL EVALUAR INSCRIPCIÓN:", error);
 
         mostrarMensaje(
-            error.message ||
-            "Ocurrió un error al evaluar la inscripción.",
+            error.message || "Ocurrió un error al evaluar la inscripción.",
             "error"
         );
 
@@ -809,38 +754,221 @@ async function evaluarInscripcion(evento) {
 
 
 /* =========================================
-   MOSTRAR RESULTADO
+   CONSULTAR RESULTADO
+   No ejecuta el procedimiento de evaluación.
 ========================================= */
 
-function mostrarResultado(data) {
+async function consultarResultado(inscripcion, respuestaRPC = null) {
 
-    const resultado = Array.isArray(data)
-        ? data[0]
-        : data;
+    ocultarMensaje();
+    cerrarFormulario();
 
-    if (!resultado) {
-        mostrarMensaje(
-            "No se recibió información de la evaluación.",
-            "error"
-        );
+    const id = Number(inscripcion.id_inscripcion);
+
+    if (!Number.isInteger(id) || id <= 0) {
+        mostrarMensaje("La inscripción seleccionada no es válida.", "error");
         return;
     }
 
-    const estado =
-        resultado.resultado ?? "Sin resultado";
+    try {
 
-    const mensajeResultado =
-        resultado.mensaje ?? "";
+        mostrarCargando(true);
 
-    const creditos = Number(
-        resultado.creditos_sumados ?? 0
+        const { data: registro, error: errorInscripcion } = await db
+            .from("inscripcion")
+            .select(`
+                id_inscripcion,
+                id_usuario,
+                id_periodo,
+                estado,
+                creditos_otorgados
+            `)
+            .eq("id_inscripcion", id)
+            .single();
+
+        if (errorInscripcion) {
+            throw errorInscripcion;
+        }
+
+        const { data: alumno, error: errorAlumno } = await db
+            .from("usuario")
+            .select("nombre")
+            .eq("id_usuario", registro.id_usuario)
+            .single();
+
+        if (errorAlumno) {
+            throw errorAlumno;
+        }
+
+        const { data: actividad, error: errorActividad } = await db
+            .from("actividad")
+            .select("nombre")
+            .eq("id_periodo", registro.id_periodo)
+            .eq("id_actividad", inscripcion.id_actividad ?? -1)
+            .maybeSingle();
+
+        // Si el botón Ver resultado no contiene id_actividad,
+        // recuperamos la actividad desde la inscripción.
+        let nombreActividad = actividad?.nombre;
+
+        if (!nombreActividad) {
+
+            const { data: inscripcionCompleta, error: errorCompleta } = await db
+                .from("inscripcion")
+                .select("id_actividad")
+                .eq("id_inscripcion", id)
+                .single();
+
+            if (errorCompleta) {
+                throw errorCompleta;
+            }
+
+            const { data: actividadCompleta, error: errorActividadCompleta } = await db
+                .from("actividad")
+                .select("nombre")
+                .eq("id_actividad", inscripcionCompleta.id_actividad)
+                .eq("id_periodo", registro.id_periodo)
+                .single();
+
+            if (errorActividadCompleta) {
+                throw errorActividadCompleta;
+            }
+
+            nombreActividad = actividadCompleta.nombre;
+        }
+
+        const { data: avance, error: errorAvance } = await db
+            .from("avance_academico")
+            .select(`
+                creditos_acumulados,
+                estado_expediente
+            `)
+            .eq("id_usuario", registro.id_usuario)
+            .eq("id_periodo", registro.id_periodo)
+            .maybeSingle();
+
+        if (errorAvance) {
+            throw errorAvance;
+        }
+
+        mostrarResultado({
+            inscripcion: registro,
+            alumno: alumno.nombre,
+            actividad: nombreActividad,
+            avance: avance,
+            respuestaRPC: respuestaRPC
+        });
+
+    } catch (error) {
+
+        console.error("ERROR AL CONSULTAR RESULTADO:", error);
+
+        mostrarMensaje(
+            `No fue posible consultar el resultado: ${error.message}`,
+            "error"
+        );
+
+    } finally {
+
+        mostrarCargando(false);
+
+    }
+
+}
+
+
+/* =========================================
+   MOSTRAR RESULTADO - HU-005B
+========================================= */
+
+function mostrarResultado(datos) {
+
+    const registro = datos.inscripcion;
+    const avance = datos.avance;
+
+    const creditosOtorgados = Number(
+        registro.creditos_otorgados ?? 0
     );
 
-    resultadoMensaje.textContent =
-        `${estado}: ${mensajeResultado}`;
+    const creditosAcumulados = Number(
+        avance?.creditos_acumulados ?? 0
+    );
+
+    const estadoExpediente =
+        avance?.estado_expediente ?? "Sin expediente";
+
+    resultadoEvaluacion.className = "";
+
+    resultadoMensaje.textContent = "";
 
     resultadoCreditos.textContent =
-        `${creditos} crédito(s) sumado(s)`;
+        `Créditos otorgados: ${creditosOtorgados}. ` +
+        `Créditos acumulados: ${creditosAcumulados}.`;
+
+    if (estadoExpediente === "Liberado") {
+
+        resultadoEvaluacion.classList.add("resultado-liberado");
+
+        resultadoMensaje.textContent =
+            "¡Felicidades! El expediente del alumno ha sido liberado.";
+
+    } else if (registro.estado === "Acreditado") {
+
+        resultadoEvaluacion.classList.add("resultado-acreditado");
+
+        resultadoMensaje.textContent =
+            "La actividad fue acreditada correctamente.";
+
+    } else if (registro.estado === "No Acreditado") {
+
+        resultadoEvaluacion.classList.add("resultado-no-acreditado");
+
+        resultadoMensaje.textContent =
+            "La actividad no cumplió los requisitos de acreditación.";
+
+    } else {
+
+        resultadoMensaje.textContent =
+            "Información actual del expediente académico.";
+
+    }
+
+    let detalle = document.getElementById("resultado-detalle");
+
+    if (!detalle) {
+        detalle = document.createElement("div");
+        detalle.id = "resultado-detalle";
+        detalle.className = "resultado-detalle";
+        resultadoEvaluacion.appendChild(detalle);
+    }
+
+    detalle.replaceChildren();
+
+    const datosResultado = [
+        ["Alumno", datos.alumno],
+        ["Actividad", datos.actividad],
+        ["Estado de la inscripción", registro.estado],
+        ["Créditos otorgados", creditosOtorgados],
+        ["Créditos acumulados", creditosAcumulados],
+        ["Créditos requeridos", 2],
+        ["Estado del expediente", estadoExpediente]
+    ];
+
+    datosResultado.forEach(([etiqueta, valor]) => {
+
+        const parrafo = document.createElement("p");
+        const fuerte = document.createElement("strong");
+
+        fuerte.textContent = `${etiqueta}: `;
+
+        parrafo.appendChild(fuerte);
+        parrafo.appendChild(
+            document.createTextNode(String(valor ?? "No disponible"))
+        );
+
+        detalle.appendChild(parrafo);
+
+    });
 
     resultadoEvaluacion.hidden = false;
 
@@ -849,6 +977,8 @@ function mostrarResultado(data) {
         block: "center"
     });
 
+    console.log("RESULTADO MOSTRADO:", datosResultado);
+
 }
 
 
@@ -856,32 +986,17 @@ function mostrarResultado(data) {
    REGISTRAR EVENTOS
 ========================================= */
 
-formularioLogin.addEventListener(
-    "submit",
-    iniciarSesion
-);
+formularioLogin.addEventListener("submit", iniciarSesion);
 
-btnCerrarSesion.addEventListener(
-    "click",
-    cerrarSesion
-);
+btnCerrarSesion.addEventListener("click", cerrarSesion);
 
 if (btnRecargar) {
-    btnRecargar.addEventListener(
-        "click",
-        cargarInscripciones
-    );
+    btnRecargar.addEventListener("click", cargarInscripciones);
 }
 
-btnCancelar.addEventListener(
-    "click",
-    cerrarFormulario
-);
+btnCancelar.addEventListener("click", cerrarFormulario);
 
-formulario.addEventListener(
-    "submit",
-    evaluarInscripcion
-);
+formulario.addEventListener("submit", evaluarInscripcion);
 
 
 /* =========================================
@@ -898,7 +1013,4 @@ async function iniciarModulo() {
 
 }
 
-document.addEventListener(
-    "DOMContentLoaded",
-    iniciarModulo
-);
+document.addEventListener("DOMContentLoaded", iniciarModulo);

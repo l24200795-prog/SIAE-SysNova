@@ -1,44 +1,73 @@
 
+
+# =========================================
+# SIAE - SISTEMA INTEGRAL DE ACTIVIDADES
+# EXTRAESCOLARES
+# =========================================
+
 import os
+
 from flask import Flask, render_template
 from dotenv import load_dotenv
 
-# =====================================
-# CONFIGURACIÓN INICIAL
-# =====================================
-
-# Cargar variables de entorno
+# Cargar variables del archivo .env
 load_dotenv()
 
-# Inicializar aplicación Flask
 app = Flask(__name__)
 
-# Obtener configuración pública de Supabase
+# Obtener configuración de Supabase
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_ANON_KEY = os.getenv("SUPABASE_ANON_KEY")
 
 
-# =====================================
-# RUTA PRINCIPAL
-# =====================================
+# =========================================
+# VALIDAR CONFIGURACIÓN
+# =========================================
 
-@app.route("/")
-def evaluacion_creditos():
-
-    # Verificar configuración
-    if not SUPABASE_URL or not SUPABASE_ANON_KEY:
-        return "Error: faltan las variables de configuración de Supabase en .env", 500
-
-    return render_template(
-        "evaluacion_creditos.html",
-        supabase_url=SUPABASE_URL,
-        supabase_anon_key=SUPABASE_ANON_KEY
+if not SUPABASE_URL or not SUPABASE_ANON_KEY:
+    raise RuntimeError(
+        "Falta SUPABASE_URL o SUPABASE_ANON_KEY en el archivo .env"
     )
 
 
-# =====================================
-# EJECUTAR SERVIDOR
-# =====================================
+# =========================================
+# CONFIGURACIÓN PARA LAS PLANTILLAS
+# =========================================
+
+def configuracion_supabase():
+    return {
+        "supabase_url": SUPABASE_URL,
+        "supabase_anon_key": SUPABASE_ANON_KEY
+    }
+
+
+# =========================================
+# EVALUACIÓN DE CRÉDITOS
+# =========================================
+
+@app.route("/")
+def evaluacion_creditos():
+    return render_template(
+        "evaluacion_creditos.html",
+        **configuracion_supabase()
+    )
+
+
+# =========================================
+# CONSTANCIAS
+# =========================================
+
+@app.route("/constancias")
+def constancias():
+    return render_template(
+        "constancias.html",
+        **configuracion_supabase()
+    )
+
+
+# =========================================
+# INICIAR SERVIDOR
+# =========================================
 
 if __name__ == "__main__":
     app.run(

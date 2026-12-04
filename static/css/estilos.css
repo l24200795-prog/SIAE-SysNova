@@ -293,6 +293,77 @@ button:disabled {
     margin-bottom: 8px;
 }
 
+/* =====================================
+   RESULTADOS DE EVALUACIÓN HU-005B
+===================================== */
+
+/* Expediente liberado */
+
+.resultado-liberado {
+    border: 2px solid #15803d;
+    border-left: 7px solid #15803d;
+    background: #f0fdf4;
+    border-radius: 12px;
+    padding: 25px;
+    margin-bottom: 25px;
+    box-shadow: 0 4px 14px rgba(21, 128, 61, 0.10);
+}
+
+.resultado-liberado h3 {
+    color: #166534;
+}
+
+.resultado-liberado p {
+    color: #166534;
+    margin-bottom: 10px;
+    font-weight: 500;
+}
+
+/* Actividad acreditada, expediente en proceso */
+
+.resultado-acreditado {
+    border: 2px solid #2563eb;
+    border-left: 7px solid #2563eb;
+    background: #eff6ff;
+    border-radius: 12px;
+    padding: 25px;
+    margin-bottom: 25px;
+}
+
+.resultado-acreditado h3,
+.resultado-acreditado p {
+    color: #1e40af;
+}
+
+/* Actividad no acreditada */
+
+.resultado-no-acreditado {
+    border: 2px solid #b91c1c;
+    border-left: 7px solid #b91c1c;
+    background: #fef2f2;
+    border-radius: 12px;
+    padding: 25px;
+    margin-bottom: 25px;
+}
+
+.resultado-no-acreditado h3,
+.resultado-no-acreditado p {
+    color: #991b1b;
+}
+
+/* Accesibilidad */
+
+.resultado-liberado:focus,
+.resultado-acreditado:focus,
+.resultado-no-acreditado:focus {
+    outline: 3px solid #2563eb;
+    outline-offset: 3px;
+}
+
+/* =====================================
+   CARGANDO
+===================================== */
+
 .cargando {
     padding: 20px;
     text-align: center;
@@ -333,7 +404,10 @@ button:disabled {
     .panel-informacion,
     .panel-evaluacion,
     .panel-formulario,
-    .resultado {
+    .resultado,
+    .resultado-liberado,
+    .resultado-acreditado,
+    .resultado-no-acreditado {
         padding: 18px;
     }
 
