@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://TU-BACKEND.onrender.com/api/:path*"
+      "destination": "https://siae-sysnova.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
