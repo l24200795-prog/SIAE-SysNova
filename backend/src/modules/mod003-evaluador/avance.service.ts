@@ -22,6 +22,7 @@ import type {
   AvanceDTO,
   AvanceGrupoItemDTO,
   EvaluacionDTO,
+  PendienteEvaluacionDTO,
   RegistrarAvanceRequest,
   UsuarioDTO,
 } from '../../schemas/api.contracts';
@@ -39,6 +40,7 @@ import {
   guardarMetricas,
   leerParametrosCredito,
   listarAvanceGrupo,
+  listarPendientesEvaluacion,
   registrarDictamen,
 } from './creditos.repository';
 
@@ -55,6 +57,12 @@ export const consultarAvanceGrupo = async (usuario: UsuarioDTO, id_actividad: nu
   if (!actividad) throw AppError.notFound('La actividad no existe');
   if (!puedeCapturar(usuario, actividad.id_responsable)) throw sinPermiso();
   return listarAvanceGrupo(id_actividad);
+};
+
+/** Bandeja de evaluación oficial (SCRUM-35): solo Administrador y Personal. */
+export const consultarPendientesEvaluacion = async (usuario: UsuarioDTO): Promise<PendienteEvaluacionDTO[]> => {
+  if (!esStaff(usuario)) throw AppError.forbidden('Solo el personal autorizado realiza la evaluación oficial');
+  return listarPendientesEvaluacion();
 };
 
 /** Bloquea actividad e inscripción (en ese orden) y valida permiso. */

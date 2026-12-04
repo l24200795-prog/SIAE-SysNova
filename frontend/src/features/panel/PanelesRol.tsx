@@ -61,7 +61,7 @@ export function PanelPersonal() {
       modulos={[
         { titulo: 'Catálogo de actividades', descripcion: 'Todos los talleres con su horario, aula y cupo.', ticket: 'SCRUM-29', to: '/catalogo' },
         { titulo: 'Expedientes', descripcion: 'Busca el expediente de un alumno por número de control.', ticket: 'SCRUM-27', to: '/expedientes' },
-        { titulo: 'Evaluación oficial', descripcion: 'Abre un taller del catálogo y evalúa a sus alumnos.', ticket: 'SCRUM-35', to: '/catalogo' },
+        { titulo: 'Evaluación oficial', descripcion: 'Bandeja con todas las inscripciones pendientes de evaluar, de todos los talleres.', ticket: 'SCRUM-35', to: '/evaluaciones' },
         { titulo: 'Constancias', descripcion: 'Busca al alumno liberado en Expedientes y emite su constancia con folio y QR.', ticket: 'SCRUM-37', to: '/expedientes' },
         { titulo: 'Gestión de talleres', descripcion: 'Crea, edita y desactiva los talleres del semestre.', ticket: 'SCRUM-24', to: '/talleres' },
         { titulo: 'Aulas', descripcion: 'Administra el catálogo de aulas.', ticket: 'SCRUM-19', to: '/aulas' },
