@@ -1,0 +1,21 @@
+services:
+  siae-backup-monitor:
+    image: postgres:16-alpine
+    container_name: siae_sysnova_backup
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    volumes:
+      - ../backups:/backups
+      - ../uploads:/app/uploads:ro
+      - ./backup.sh:/scripts/backup.sh:ro
+      - ./monitor_disco.sh:/scripts/monitor_disco.sh:ro
+    command: >
+      sh -c "
+        apk add --no-cache bash curl &&
+        chmod +x /scripts/backup.sh /scripts/monitor_disco.sh &&
+        echo '0 2 * * * /bin/bash /scripts/backup.sh >> /backups/backup.log 2>&1' > /etc/crontabs/root &&
+        echo '0 * * * * /bin/bash /scripts/monitor_disco.sh >> /backups/monitor.log 2>&1' >> /etc/crontabs/root &&
+        /bin/bash /scripts/monitor_disco.sh &&
+        crond -f -l 2
+      "
