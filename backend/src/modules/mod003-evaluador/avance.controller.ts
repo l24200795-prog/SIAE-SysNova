@@ -5,7 +5,12 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { RegistrarAvanceRequest } from '../../schemas/api.contracts';
 import { AppError, ok } from '../../types/http.types';
-import { consultarAvanceGrupo, evaluarInscripcion, registrarAvance } from './avance.service';
+import {
+  consultarAvanceGrupo,
+  consultarPendientesEvaluacion,
+  evaluarInscripcion,
+  registrarAvance,
+} from './avance.service';
 
 const usuarioDe = (req: Request) => {
   if (!req.usuario) throw AppError.unauthenticated();
@@ -37,6 +42,15 @@ export const evaluar = async (req: Request, res: Response, next: NextFunction): 
   try {
     const { id } = req.params as unknown as { id: number };
     res.status(200).json(ok(await evaluarInscripcion(usuarioDe(req), id)));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** GET /api/v1/evaluador/pendientes → PendienteEvaluacionDTO[] */
+export const pendientes = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    res.status(200).json(ok(await consultarPendientesEvaluacion(usuarioDe(req))));
   } catch (err) {
     next(err);
   }

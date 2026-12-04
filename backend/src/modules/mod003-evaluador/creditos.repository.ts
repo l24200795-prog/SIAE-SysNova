@@ -7,7 +7,14 @@
  */
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { pool } from '../../config/db';
-import type { AvanceDTO, AvanceGrupoItemDTO, EstadoInscripcion, EstatusCredito } from '../../schemas/api.contracts';
+import type {
+  AvanceDTO,
+  AvanceGrupoItemDTO,
+  EstadoInscripcion,
+  EstadoPeriodo,
+  EstatusCredito,
+  PendienteEvaluacionDTO,
+} from '../../schemas/api.contracts';
 import { leerValores } from '../mod002-configuracion/parametros.repository';
 
 interface AvanceRow extends RowDataPacket {
@@ -42,6 +49,48 @@ export const listarAvanceGrupo = async (id_actividad: number): Promise<AvanceGru
     [id_actividad],
   );
   return rows.map((r) => ({ ...aAvance(r), matricula: r.matricula, nombre: r.nombre, estado: r.estado }));
+};
+
+/**
+ * Bandeja de evaluación oficial (SCRUM-35): inscripciones 'Activa' cuyo periodo
+ * ya permite evaluar ('Activo' o 'Cerrado', igual que evaluarInscripcion).
+ */
+export const listarPendientesEvaluacion = async (): Promise<PendienteEvaluacionDTO[]> => {
+  const [rows] = await pool.execute<
+    (AvanceRow & {
+      matricula: string;
+      nombre: string;
+      estado: EstadoInscripcion;
+      id_actividad: number;
+      actividad: string;
+      periodo: string;
+      periodo_estado: EstadoPeriodo;
+    })[]
+  >(
+    `SELECT i.id_inscripcion, u.matricula, u.nombre, i.estado,
+            a.id_actividad, a.nombre AS actividad, p.nombre AS periodo, p.estado AS periodo_estado,
+            COALESCE(av.porcentaje_asistencia, 0) AS porcentaje_asistencia,
+            COALESCE(av.evidencia_cumplida, FALSE) AS evidencia_cumplida,
+            COALESCE(av.estatus_credito, 'Pendiente') AS estatus_credito,
+            av.fecha_evaluacion
+       FROM INSCRIPCION i
+       JOIN USUARIO u ON u.id_usuario = i.id_alumno
+       JOIN ACTIVIDAD a ON a.id_actividad = i.id_actividad
+       JOIN PERIODO p ON p.id_periodo = a.id_periodo
+       LEFT JOIN AVANCE_ACADEMICO av ON av.id_inscripcion = i.id_inscripcion
+      WHERE i.estado = 'Activa' AND p.estado IN ('Activo', 'Cerrado')
+      ORDER BY p.fecha_hora_inicio DESC, a.nombre ASC, u.nombre ASC, i.id_inscripcion ASC`,
+  );
+  return rows.map((r) => ({
+    ...aAvance(r),
+    matricula: r.matricula,
+    nombre: r.nombre,
+    estado: r.estado,
+    id_actividad: r.id_actividad,
+    actividad: r.actividad,
+    periodo: r.periodo,
+    periodo_estado: r.periodo_estado,
+  }));
 };
 
 /** Lee y BLOQUEA el avance. Si la inscripción es anterior a AVANCE_ACADEMICO, crea la fila primero. */
