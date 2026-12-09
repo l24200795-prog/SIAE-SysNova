@@ -1,19 +1,67 @@
+
 #!/bin/bash
-set -e
+
+set -Eeuo pipefail
+
+# ==========================================
+# SIAE-SYSNOVA - RESPALDOS AUTOMATICOS
+# RNF-009
+# ==========================================
 
 FECHA=$(date +"%Y-%m-%d_%H-%M-%S")
 BACKUP_DIR="/backups"
+UPLOADS_DIR="/app/uploads"
+
 mkdir -p "$BACKUP_DIR"
 
 echo "[$FECHA] Iniciando respaldo diario SIAE-SysNova..."
 
-# 1. Volcado comprimido de la base de datos Supabase (PostgreSQL)
-pg_dump "$SUPABASE_DB_URL" | gzip > "$BACKUP_DIR/siae_db_${FECHA}.sql.gz"
+# Validar conexión a PostgreSQL
+if [ -z "${SUPABASE_DB_URL:-}" ]; then
+    echo "ERROR: SUPABASE_DB_URL no está configurada."
+    exit 1
+fi
 
-# 2. Respaldo comprimido del directorio de archivos (uploads)
-tar -czf "$BACKUP_DIR/siae_uploads_${FECHA}.tar.gz" -C /app uploads
+# Validar directorio de archivos
+if [ ! -d "$UPLOADS_DIR" ]; then
+    echo "ERROR: No existe el directorio $UPLOADS_DIR"
+    exit 1
+fi
 
-# 3. Rotación automática: conservar respaldos de los últimos 7 días
-find "$BACKUP_DIR" -type f -mtime +7 -delete
+# 1. Respaldo PostgreSQL
+echo "Generando respaldo de PostgreSQL..."
 
-echo "[$FECHA] Respaldo completado: siae_db_${FECHA}.sql.gz y siae_uploads_${FECHA}.tar.gz"
+ARCHIVO_DB="$BACKUP_DIR/siae_db_${FECHA}.sql.gz"
+
+pg_dump "$SUPABASE_DB_URL" | gzip > "$ARCHIVO_DB"
+
+if [ ! -s "$ARCHIVO_DB" ]; then
+    echo "ERROR: El respaldo de PostgreSQL está vacío."
+    exit 1
+fi
+
+# 2. Respaldo de archivos
+echo "Generando respaldo de uploads..."
+
+ARCHIVO_UPLOADS="$BACKUP_DIR/siae_uploads_${FECHA}.tar.gz"
+
+tar -czf "$ARCHIVO_UPLOADS" -C /app uploads
+
+if [ ! -s "$ARCHIVO_UPLOADS" ]; then
+    echo "ERROR: El respaldo de archivos está vacío."
+    exit 1
+fi
+
+# 3. Verificar integridad de archivos comprimidos
+gzip -t "$ARCHIVO_DB"
+gzip -t "$ARCHIVO_UPLOADS"
+
+# 4. Rotación: conservar respaldos durante 7 días
+find "$BACKUP_DIR" -type f \
+    \( -name "siae_db_*.sql.gz" -o -name "siae_uploads_*.tar.gz" \) \
+    -mtime +7 -delete
+
+echo "[$FECHA] RESPALDO COMPLETADO CORRECTAMENTE."
+echo "Base de datos: $ARCHIVO_DB"
+echo "Archivos: $ARCHIVO_UPLOADS"
+

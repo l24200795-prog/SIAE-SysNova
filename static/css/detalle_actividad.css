@@ -1,0 +1,564 @@
+
+/* =========================================================
+   SIAE - DETALLE DE ACTIVIDAD
+   HU-007B | SCR-003
+========================================================= */
+
+
+/* =========================================================
+   1. CONFIGURACIÓN GENERAL
+========================================================= */
+
+:root {
+    --azul-principal: #123B66;
+    --azul-secundario: #1E5A91;
+    --azul-claro: #EAF2FA;
+
+    --verde: #15803D;
+    --verde-claro: #DCFCE7;
+
+    --rojo: #B91C1C;
+    --rojo-claro: #FEE2E2;
+
+    --amarillo: #B45309;
+    --amarillo-claro: #FEF3C7;
+
+    --gris-oscuro: #1F2937;
+    --gris-medio: #64748B;
+    --gris-claro: #E2E8F0;
+    --fondo: #F4F7FB;
+    --blanco: #FFFFFF;
+
+    --sombra: 0 8px 25px rgba(15, 23, 42, 0.08);
+    --radio: 14px;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, Helvetica, sans-serif;
+    background: var(--fondo);
+    color: var(--gris-oscuro);
+    min-height: 100vh;
+}
+
+button {
+    font-family: inherit;
+}
+
+
+/* =========================================================
+   2. CONTENEDOR PRINCIPAL
+========================================================= */
+
+.contenedor {
+    width: 90%;
+    max-width: 1150px;
+    margin: 0 auto;
+}
+
+.principal {
+    padding-top: 35px;
+    padding-bottom: 110px;
+}
+
+
+/* =========================================================
+   3. ENCABEZADO
+========================================================= */
+
+.encabezado {
+    width: 100%;
+    background: var(--azul-principal);
+    color: var(--blanco);
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.15);
+}
+
+.encabezado-contenido {
+    min-height: 85px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+.logo-icono {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: var(--blanco);
+    color: var(--azul-principal);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+.logo h1 {
+    font-size: 23px;
+    letter-spacing: 1px;
+}
+
+.logo p {
+    font-size: 11px;
+    margin-top: 4px;
+    color: #DCEAF7;
+}
+
+.enlace-regresar {
+    color: var(--blanco);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: bold;
+    padding: 11px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 8px;
+    transition: background 0.2s ease;
+}
+
+.enlace-regresar:hover {
+    background: rgba(255, 255, 255, 0.13);
+}
+
+
+/* =========================================================
+   4. RUTA DE NAVEGACIÓN
+========================================================= */
+
+.ruta {
+    font-size: 13px;
+    color: var(--gris-medio);
+    margin-bottom: 24px;
+}
+
+
+/* =========================================================
+   5. TARJETA DE DETALLE
+========================================================= */
+
+.detalle-contenedor {
+    background: var(--blanco);
+    border-radius: var(--radio);
+    box-shadow: var(--sombra);
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 0.85fr 1.15fr;
+    min-height: 560px;
+}
+
+
+/* =========================================================
+   6. IMAGEN DE ACTIVIDAD
+========================================================= */
+
+.detalle-imagen {
+    min-height: 560px;
+    background:
+        linear-gradient(
+            145deg,
+            #123B66,
+            #3979AE
+        );
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 30px;
+}
+
+.imagen-placeholder {
+    width: 100%;
+    height: 100%;
+    min-height: 490px;
+    border: 2px dashed rgba(255, 255, 255, 0.45);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 25px;
+}
+
+.imagen-placeholder span {
+    color: var(--blanco);
+    font-size: 22px;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+
+/* =========================================================
+   7. INFORMACIÓN DE ACTIVIDAD
+========================================================= */
+
+.detalle-informacion {
+    padding: 40px;
+}
+
+.etiqueta {
+    display: inline-block;
+    color: var(--azul-secundario);
+    background: var(--azul-claro);
+    padding: 7px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+.detalle-informacion h2 {
+    font-size: 32px;
+    color: var(--azul-principal);
+    margin-top: 17px;
+    margin-bottom: 14px;
+    line-height: 1.2;
+}
+
+.descripcion {
+    color: var(--gris-medio);
+    font-size: 15px;
+    line-height: 1.7;
+    margin-bottom: 30px;
+}
+
+
+/* =========================================================
+   8. DATOS DE LA ACTIVIDAD
+========================================================= */
+
+.datos-actividad {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+    margin-bottom: 30px;
+}
+
+.dato {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    background: #F8FAFC;
+    border: 1px solid var(--gris-claro);
+    border-radius: 10px;
+}
+
+.dato-icono {
+    font-size: 23px;
+}
+
+.dato small {
+    display: block;
+    color: var(--gris-medio);
+    font-size: 11px;
+    margin-bottom: 5px;
+}
+
+.dato strong {
+    display: block;
+    color: var(--gris-oscuro);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+
+/* =========================================================
+   9. DISPONIBILIDAD DE CUPO
+========================================================= */
+
+.disponibilidad {
+    padding: 22px;
+    border: 1px solid var(--gris-claro);
+    border-radius: 12px;
+    background: #FAFCFE;
+}
+
+.disponibilidad-titulo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 17px;
+}
+
+.disponibilidad-titulo h3 {
+    font-size: 15px;
+    color: var(--gris-oscuro);
+}
+
+.estado-cupo {
+    padding: 6px 10px;
+    border-radius: 20px;
+    background: var(--verde-claro);
+    color: var(--verde);
+    font-size: 11px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.estado-cupo.lleno {
+    background: var(--rojo-claro);
+    color: var(--rojo);
+}
+
+.estado-cupo.cerrado {
+    background: var(--amarillo-claro);
+    color: var(--amarillo);
+}
+
+.barra-fondo {
+    width: 100%;
+    height: 11px;
+    border-radius: 20px;
+    background: var(--gris-claro);
+    overflow: hidden;
+}
+
+.barra-progreso {
+    width: 0%;
+    height: 100%;
+    background: var(--verde);
+    border-radius: 20px;
+    transition: width 0.4s ease;
+}
+
+.barra-progreso.llena {
+    background: var(--rojo);
+}
+
+.cupo-datos {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+.cupo-datos span {
+    font-size: 12px;
+    color: var(--gris-medio);
+}
+
+.cupo-datos strong {
+    color: var(--gris-oscuro);
+}
+
+
+/* =========================================================
+   10. BOTÓN DE INSCRIPCIÓN
+========================================================= */
+
+.acciones {
+    margin-top: 28px;
+}
+
+.btn-inscribirme {
+    width: 100%;
+    min-height: 52px;
+    border: none;
+    border-radius: 9px;
+    background: var(--azul-principal);
+    color: var(--blanco);
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    transition:
+        background 0.2s ease,
+        transform 0.2s ease;
+}
+
+.btn-inscribirme:hover:not(:disabled) {
+    background: var(--azul-secundario);
+    transform: translateY(-2px);
+}
+
+.btn-inscribirme:disabled {
+    background: #94A3B8;
+    color: #F8FAFC;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.btn-inscribirme.exito {
+    background: var(--verde);
+}
+
+.btn-inscribirme.agotado {
+    background: var(--rojo);
+}
+
+.mensaje-estado {
+    font-size: 12px;
+    color: var(--gris-medio);
+    text-align: center;
+    margin-top: 12px;
+    line-height: 1.5;
+}
+
+
+/* =========================================================
+   11. NOTIFICACIONES TOAST
+========================================================= */
+
+.toast {
+    position: fixed;
+    right: 25px;
+    bottom: 25px;
+    z-index: 1000;
+
+    max-width: 380px;
+    min-width: 280px;
+
+    padding: 16px 20px;
+    border-radius: 10px;
+
+    color: var(--blanco);
+    background: var(--verde);
+
+    box-shadow: var(--sombra);
+
+    font-size: 14px;
+    font-weight: bold;
+    line-height: 1.5;
+
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(15px);
+
+    transition: all 0.3s ease;
+}
+
+.toast.visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.toast.error {
+    background: var(--rojo);
+}
+
+.toast.advertencia {
+    background: var(--amarillo);
+}
+
+
+/* =========================================================
+   12. ESTADOS DE CARGA
+========================================================= */
+
+.cargando {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+.oculto {
+    display: none !important;
+}
+
+
+/* =========================================================
+   13. RESPONSIVE - TABLET
+========================================================= */
+
+@media (max-width: 900px) {
+
+    .detalle-contenedor {
+        grid-template-columns: 1fr;
+    }
+
+    .detalle-imagen {
+        min-height: 230px;
+    }
+
+    .imagen-placeholder {
+        min-height: 180px;
+    }
+
+    .detalle-informacion {
+        padding: 30px;
+    }
+
+}
+
+
+/* =========================================================
+   14. RESPONSIVE - MÓVIL
+========================================================= */
+
+@media (max-width: 600px) {
+
+    .contenedor {
+        width: 92%;
+    }
+
+    .encabezado-contenido {
+        min-height: 75px;
+        flex-wrap: wrap;
+        padding-top: 12px;
+        padding-bottom: 12px;
+    }
+
+    .logo h1 {
+        font-size: 19px;
+    }
+
+    .logo p {
+        font-size: 9px;
+    }
+
+    .enlace-regresar {
+        font-size: 11px;
+        padding: 9px 11px;
+    }
+
+    .principal {
+        padding-top: 22px;
+    }
+
+    .detalle-informacion {
+        padding: 22px;
+    }
+
+    .detalle-informacion h2 {
+        font-size: 26px;
+    }
+
+    .datos-actividad {
+        grid-template-columns: 1fr;
+    }
+
+    .disponibilidad {
+        padding: 16px;
+    }
+
+    .disponibilidad-titulo {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .cupo-datos {
+        flex-direction: column;
+    }
+
+    .toast {
+        left: 15px;
+        right: 15px;
+        bottom: 15px;
+        min-width: auto;
+        max-width: none;
+    }
+
+}
+
+

@@ -1,0 +1,256 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Detalle de actividad | SIAE</title>
+
+    <link
+        rel="stylesheet"
+        href="/static/css/detalle_actividad.css"
+    >
+</head>
+
+<body>
+
+    <header class="encabezado">
+        <div class="contenedor encabezado-contenido">
+            <div class="logo">
+                <span class="logo-icono">S</span>
+                <div>
+                    <h1>SIAE</h1>
+                    <p>Sistema Integral de Actividades Extraescolares</p>
+                </div>
+            </div>
+
+            <a href="javascript:history.back()" class="enlace-regresar">
+                ← Regresar al catálogo
+            </a>
+        </div>
+    </header>
+
+    <main class="contenedor principal">
+
+        <div class="ruta">
+            Inicio / Catálogo de actividades / Detalle
+        </div>
+
+        <section class="detalle-contenedor">
+
+            <div class="detalle-imagen">
+                <div class="imagen-placeholder">
+                    <span>ACTIVIDAD EXTRAESCOLAR</span>
+                </div>
+            </div>
+
+            <div class="detalle-informacion">
+
+                <span class="etiqueta">DETALLE DE ACTIVIDAD</span>
+
+                <h2 id="nombre-actividad">
+                    Cargando actividad...
+                </h2>
+
+                <p id="descripcion-actividad" class="descripcion">
+                    Consulta la información completa de esta actividad.
+                </p>
+
+                <div class="datos-actividad">
+
+                    <div class="dato">
+                        <span class="dato-icono">📅</span>
+                        <div>
+                            <small>Días</small>
+                            <strong id="dias-actividad">Cargando...</strong>
+                        </div>
+                    </div>
+
+                    <div class="dato">
+                        <span class="dato-icono">🕒</span>
+                        <div>
+                            <small>Horario</small>
+                            <strong id="horario-actividad">Cargando...</strong>
+                        </div>
+                    </div>
+
+                    <div class="dato">
+                        <span class="dato-icono">🎓</span>
+                        <div>
+                            <small>Créditos</small>
+                            <strong id="creditos-actividad">Cargando...</strong>
+                        </div>
+                    </div>
+
+                    <div class="dato">
+                        <span class="dato-icono">📆</span>
+                        <div>
+                            <small>Periodo</small>
+                            <strong id="periodo-actividad">Cargando...</strong>
+                        </div>
+                    </div>
+
+                </div>
+
+                <section class="disponibilidad">
+
+                    <div class="disponibilidad-titulo">
+                        <h3>Disponibilidad de lugares</h3>
+
+                        <span id="estado-cupo" class="estado-cupo">
+                            Consultando...
+                        </span>
+                    </div>
+
+                    <div class="barra-fondo">
+                        <div
+                            id="barra-disponibilidad"
+                            class="barra-progreso"
+                        ></div>
+                    </div>
+
+                    <div class="cupo-datos">
+                        <span>
+                            Inscritos:
+                            <strong id="total-inscritos">0</strong>
+                        </span>
+
+                        <span>
+                            Disponibles:
+                            <strong id="lugares-disponibles">0</strong>
+                        </span>
+
+                        <span>
+                            Capacidad:
+                            <strong id="cupo-maximo">0</strong>
+                        </span>
+                    </div>
+
+                </section>
+
+                <div class="acciones">
+
+                    <button
+                        id="btn-inscribirme"
+                        class="btn-inscribirme"
+                        type="button"
+                        disabled
+                    >
+                        Cargando...
+                    </button>
+
+                    <p id="mensaje-estado" class="mensaje-estado">
+                        Verificando disponibilidad...
+                    </p>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <div
+        id="toast"
+        class="toast"
+        role="alert"
+        aria-live="polite"
+    ></div>
+
+    <script>
+        /*
+         * Inicialización de Supabase para HU-007B.
+         * Primero obtiene la configuración del backend.
+         * Después carga las bibliotecas en el orden requerido.
+         */
+
+        async function inicializarSupabaseDetalle() {
+
+            try {
+
+                const respuesta = await fetch("/api/config");
+
+                if (!respuesta.ok) {
+                    throw new Error(
+                        "No fue posible obtener la configuración de Supabase."
+                    );
+                }
+
+                const configuracion = await respuesta.json();
+
+                if (!configuracion.url || !configuracion.anonKey) {
+                    throw new Error(
+                        "La configuración de Supabase está incompleta."
+                    );
+                }
+
+                window.SUPABASE_CONFIG = {
+                    url: configuracion.url,
+                    anonKey: configuracion.anonKey
+                };
+
+                function cargarScript(ruta) {
+
+                    return new Promise((resolve, reject) => {
+
+                        const script = document.createElement("script");
+
+                        script.src = ruta;
+
+                        script.onload = resolve;
+
+                        script.onerror = () => reject(
+                            new Error("No se pudo cargar: " + ruta)
+                        );
+
+                        document.body.appendChild(script);
+
+                    });
+
+                }
+
+                // 1. Biblioteca oficial de Supabase.
+                await cargarScript(
+                    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
+                );
+
+                // 2. Inicialización del cliente compartido.
+                await cargarScript(
+                    "/static/js/supabase.js"
+                );
+
+                // 3. Funcionalidad de detalle e inscripción.
+                await cargarScript(
+                    "/static/js/detalle_actividad.js"
+                );
+
+            } catch (error) {
+
+                console.error(
+                    "Error al inicializar el módulo HU-007B:",
+                    error
+                );
+
+                document.getElementById("nombre-actividad").textContent =
+                    "Error de conexión";
+
+                document.getElementById("descripcion-actividad").textContent =
+                    "No fue posible inicializar Supabase. Revisa la consola del navegador.";
+
+                document.getElementById("mensaje-estado").textContent =
+                    error.message;
+
+                document.getElementById("btn-inscribirme").textContent =
+                    "No disponible";
+
+            }
+
+        }
+
+        inicializarSupabaseDetalle();
+    </script>
+
+</body>
+</html>
