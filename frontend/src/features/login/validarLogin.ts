@@ -1,11 +1,14 @@
 /**
  * Validación del formulario de inicio de sesión (UX). El backend vuelve a
- * validar con buildLoginSchema y es la autoridad final.
+ * validar con loginSchema y es la autoridad final.
  *
  * "Usuario" = la parte del correo institucional antes de la @. Así se puede
  * escribir "admin.siae" o "l24200824" en lugar del correo completo. El alumno
  * también puede escribir solo su número de control ("24200824"); aquí se
  * completa con el dominio y al backend siempre le llega el correo.
+ *
+ * Se acepta un correo de cualquier dominio: Docente, Personal y Administrador
+ * pueden usar uno externo. Para el Alumno el backend exige el institucional.
  */
 import { DOMINIO_INSTITUCIONAL, MATRICULA_LONGITUD } from '../registro/validarRegistro';
 
@@ -40,12 +43,9 @@ export function validarCampoLogin(campo: CampoLogin, form: LoginForm): string | 
   switch (campo) {
     case 'identificador': {
       const v = form.identificador.trim().toLowerCase();
-      if (!v) return 'Escribe tu correo institucional o tu usuario';
+      if (!v) return 'Escribe tu correo o tu usuario';
       if (v.includes('@')) {
         if (!FORMATO_CORREO.test(v)) return 'Formato de correo inválido';
-        if (!v.endsWith(`@${DOMINIO_INSTITUCIONAL}`)) {
-          return `Usa tu correo institucional (@${DOMINIO_INSTITUCIONAL})`;
-        }
       } else if (!FORMATO_USUARIO.test(v)) {
         return 'El usuario no puede contener espacios';
       }

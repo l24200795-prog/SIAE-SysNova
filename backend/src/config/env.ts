@@ -69,8 +69,9 @@ const envSchema = z.object({
 
   BCRYPT_COST: z.coerce.number().int().min(10, 'BCrypt requiere costo >= 10 (CA-008-1)').default(12),
 
-  // SMTP (Nodemailer · código de recuperación, SCRUM-16). Sin host, usuario o
-  // contraseña el servidor arranca, pero POST /auth/forgot-password responde 503.
+  // SMTP (Nodemailer · código de recuperación, SCRUM-16, y correo de bienvenida al
+  // registrarse). Sin host, usuario o contraseña el servidor arranca, pero
+  // POST /auth/forgot-password responde 503 y no se envía la bienvenida.
   SMTP_HOST: z.string().trim().default(''),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_SECURE: z

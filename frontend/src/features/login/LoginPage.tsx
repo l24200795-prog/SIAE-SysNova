@@ -103,9 +103,9 @@ export default function LoginPage() {
       <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-5">
         <Campo
           id="identificador"
-          etiqueta="Correo institucional o usuario"
+          etiqueta="Correo o usuario"
           error={errores.identificador}
-          ayuda={`Ej. l24200824@${DOMINIO_INSTITUCIONAL} o solo tu número de control: 24200824`}
+          ayuda={`Alumnos: l24200824@${DOMINIO_INSTITUCIONAL} o solo el número de control. Docentes y administradores: cualquier correo`}
         >
           <input
             id="identificador"
@@ -114,7 +114,7 @@ export default function LoginPage() {
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder={`usuario o correo @${DOMINIO_INSTITUCIONAL}`}
+            placeholder="usuario o correo electrónico"
             maxLength={150}
             value={form.identificador}
             onChange={handleChange}

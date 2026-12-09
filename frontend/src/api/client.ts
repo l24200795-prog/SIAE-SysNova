@@ -47,7 +47,7 @@ const camposPorNombre = (campos: CampoErrorApi[] = []): Record<string, string> =
   return resultado;
 };
 
-type Metodo = 'GET' | 'POST' | 'PATCH' | 'PUT';
+type Metodo = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
 async function apiRequest<T>(metodo: Metodo, ruta: string, body?: unknown): Promise<T> {
   let res: Response;
@@ -91,6 +91,7 @@ export const apiGet = <T>(ruta: string): Promise<T> => apiRequest<T>('GET', ruta
 export const apiPost = <T>(ruta: string, body: unknown = {}): Promise<T> => apiRequest<T>('POST', ruta, body);
 export const apiPatch = <T>(ruta: string, body: unknown = {}): Promise<T> => apiRequest<T>('PATCH', ruta, body);
 export const apiPut = <T>(ruta: string, body: unknown = {}): Promise<T> => apiRequest<T>('PUT', ruta, body);
+export const apiDelete = <T>(ruta: string): Promise<T> => apiRequest<T>('DELETE', ruta);
 
 const errorDeSobre = (status: number, texto: string): ApiError => {
   try {

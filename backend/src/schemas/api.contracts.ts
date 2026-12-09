@@ -169,15 +169,19 @@ export type HealthResponse = z.infer<typeof healthResponseSchema>;
  * 3. MOD-005 · IDENTIDAD Y RBAC  (SCRUM-15, SCRUM-16, SCRUM-17)
  * ========================================================================== */
 
-/** POST /api/v1/auth/login → Set-Cookie HttpOnly con el JWT. */
-export const buildLoginSchema = (dominioInstitucional: string) =>
-  z
-    .object({
-      correo: buildCorreoInstitucionalSchema(dominioInstitucional),
-      contrasena: contrasenaSchema,
-    })
-    .strict();
-export type LoginRequest = z.infer<ReturnType<typeof buildLoginSchema>>;
+/**
+ * POST /api/v1/auth/login → Set-Cookie HttpOnly con el JWT.
+ * Acepta cualquier correo: Docente, Personal y Administrador pueden usar un
+ * dominio externo. El dominio institucional solo es obligatorio para el Alumno
+ * y se verifica en el servicio, cuando ya se conoce el rol de la cuenta.
+ */
+export const loginSchema = z
+  .object({
+    correo: correoSchema,
+    contrasena: contrasenaSchema,
+  })
+  .strict();
+export type LoginRequest = z.infer<typeof loginSchema>;
 
 /**
  * Roles que pueden crear su propia cuenta desde el formulario público.

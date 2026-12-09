@@ -186,3 +186,49 @@ export const actualizarDatosUsuario = async (
 export const actualizarActivo = async (conn: PoolConnection, id_usuario: number, activo: boolean): Promise<void> => {
   await conn.execute('UPDATE USUARIO SET activo = ? WHERE id_usuario = ?', [activo, id_usuario]);
 };
+
+/* ---- Eliminación definitiva de cuentas --------------------------------------- */
+
+/**
+ * Registros que dependen de la cuenta (llaves foráneas hacia USUARIO).
+ * Con cualquiera de ellos la cuenta NO se borra: se perdería el historial académico.
+ * Las inscripciones Canceladas no cuentan: el alumno se dio de baja y no generan
+ * crédito; se borran junto con la cuenta.
+ */
+const HISTORIAL_USUARIO = [
+  {
+    etiqueta: 'inscripciones activas o evaluadas',
+    sql: "SELECT COUNT(*) AS n FROM INSCRIPCION WHERE id_alumno = ? AND estado <> 'Cancelada'",
+  },
+  { etiqueta: 'constancias', sql: 'SELECT COUNT(*) AS n FROM CONSTANCIA WHERE id_alumno = ? OR id_emisor = ?' },
+  { etiqueta: 'talleres a su cargo', sql: 'SELECT COUNT(*) AS n FROM ACTIVIDAD WHERE id_responsable = ?' },
+  { etiqueta: 'solicitudes de responsable', sql: 'SELECT COUNT(*) AS n FROM SOLICITUD_RESPONSABLE WHERE id_docente = ? OR id_resuelve = ?' },
+  { etiqueta: 'materiales subidos', sql: 'SELECT COUNT(*) AS n FROM MATERIAL WHERE id_usuario_carga = ?' },
+] as const;
+
+/** Devuelve qué historial tiene la cuenta (vacío = se puede borrar). */
+export const historialDeUsuario = async (conn: PoolConnection, id_usuario: number): Promise<string[]> => {
+  const encontrados: string[] = [];
+  for (const { etiqueta, sql } of HISTORIAL_USUARIO) {
+    const params = Array.from({ length: (sql.match(/\?/g) ?? []).length }, () => id_usuario);
+    const [rows] = await conn.execute<RowDataPacket[]>(sql, params);
+    if (Number(rows[0]?.n ?? 0) > 0) encontrados.push(etiqueta);
+  }
+  return encontrados;
+};
+
+/**
+ * Borra la cuenta junto con lo que no es historial: sus códigos de recuperación y
+ * sus inscripciones Canceladas (con su AVANCE_ACADEMICO, que depende de ellas).
+ */
+export const eliminarUsuario = async (conn: PoolConnection, id_usuario: number): Promise<void> => {
+  await conn.execute('DELETE FROM RECUPERACION_CONTRASENA WHERE id_usuario = ?', [id_usuario]);
+  await conn.execute(
+    `DELETE a FROM AVANCE_ACADEMICO a
+       JOIN INSCRIPCION i ON i.id_inscripcion = a.id_inscripcion
+      WHERE i.id_alumno = ? AND i.estado = 'Cancelada'`,
+    [id_usuario],
+  );
+  await conn.execute("DELETE FROM INSCRIPCION WHERE id_alumno = ? AND estado = 'Cancelada'", [id_usuario]);
+  await conn.execute('DELETE FROM USUARIO WHERE id_usuario = ?', [id_usuario]);
+};

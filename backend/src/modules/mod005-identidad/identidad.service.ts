@@ -114,9 +114,26 @@ const crearCuenta = async (datos: DatosCuenta): Promise<UsuarioDTO> => {
 /** Autorregistro público. El esquema Zod ya garantizó que rol === 'Alumno'. */
 export const registrarAlumno = (datos: RegistroRequest): Promise<UsuarioDTO> => crearCuenta(datos);
 
-/** Alta por Administrador (POST /usuarios): único camino para crear Docente, Personal o Administrador. */
-export const crearUsuario = (datos: CrearUsuarioRequest): Promise<UsuarioDTO> =>
-  crearCuenta({ ...datos, matricula: datos.matricula ?? null });
+/** Solo el Alumno está obligado a usar el correo del dominio institucional. */
+export const esCorreoInstitucional = (correo: string): boolean =>
+  correo.toLowerCase().endsWith(`@${env.CORREO_DOMINIO_INSTITUCIONAL.toLowerCase()}`);
+
+export const MENSAJE_CORREO_ALUMNO = `El correo del Alumno debe ser @${env.CORREO_DOMINIO_INSTITUCIONAL}`;
+
+/**
+ * Alta por Administrador (POST /usuarios): único camino para crear Docente, Personal o Administrador.
+ * Docente, Personal y Administrador aceptan cualquier dominio; el Alumno, solo el institucional.
+ */
+export const crearUsuario = (datos: CrearUsuarioRequest): Promise<UsuarioDTO> => {
+  if (datos.rol === 'Alumno' && !esCorreoInstitucional(datos.correo)) {
+    return Promise.reject(
+      AppError.badRequest(MENSAJE_CORREO_ALUMNO, {
+        campos: [{ ruta: 'body.correo', mensaje: MENSAJE_CORREO_ALUMNO, codigo: 'custom' }],
+      }),
+    );
+  }
+  return crearCuenta({ ...datos, matricula: datos.matricula ?? null });
+};
 
 export const listarUsuarios = (filtros: FiltrosUsuarios) => listarUsuariosRepo(filtros);
 
@@ -188,6 +205,11 @@ export const iniciarSesion = async (datos: LoginRequest): Promise<UsuarioConHash
 
   if (!usuario.activo) {
     throw AppError.forbidden('Tu cuenta está desactivada. Contacta al administrador.');
+  }
+
+  // Solo el Alumno debe entrar con el correo institucional (se revisa tras validar la contraseña).
+  if (usuario.rol === 'Alumno' && !esCorreoInstitucional(usuario.correo)) {
+    throw AppError.forbidden(`Los alumnos deben iniciar sesión con su correo @${env.CORREO_DOMINIO_INSTITUCIONAL}.`);
   }
 
   intentosFallidos.delete(datos.correo);

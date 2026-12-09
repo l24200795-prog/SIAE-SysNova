@@ -1,6 +1,7 @@
 /**
  * Fila de la lista de usuarios del Administrador (SCRUM-17): edición en línea
- * (nombre, correo y rol) y baja/reactivación lógica con confirmación.
+ * (nombre, correo y rol), baja/reactivación lógica y eliminación definitiva,
+ * ambas con confirmación. Eliminar solo funciona si la cuenta no tiene historial.
  * El servidor vuelve a validar todo; aquí se evita lo que ya sabemos que rechazará:
  *  - El rol Alumno no se asigna ni se quita (la matrícula es inmutable).
  *  - El administrador no puede cambiar su propio rol ni darse de baja.
@@ -8,7 +9,7 @@
 import { useState, type FormEvent } from 'react';
 import type { Rol, UsuarioDTO } from '../../api/auth';
 import { ApiError } from '../../api/client';
-import { actualizarUsuario, cambiarEstadoUsuario } from '../../api/usuarios';
+import { actualizarUsuario, cambiarEstadoUsuario, eliminarUsuario } from '../../api/usuarios';
 import { AvisoFormulario, Spinner, ariaProps, claseControl, type Aviso } from '../../components/formulario';
 import { DOMINIO_INSTITUCIONAL } from '../registro/validarRegistro';
 import { InsigniaRol } from './PanelLayout';
@@ -24,16 +25,19 @@ export default function FilaUsuario({
   usuario: u,
   esYo,
   onCambio,
+  onEliminado,
 }: {
   usuario: UsuarioDTO;
   esYo: boolean;
   onCambio: (u: UsuarioDTO) => void;
+  onEliminado: (id_usuario: number) => void;
 }) {
   const [editando, setEditando] = useState(false);
   const [form, setForm] = useState({ nombre: u.nombre, correo: u.correo, rol: u.rol });
   const [errores, setErrores] = useState<Errores>({});
   const [aviso, setAviso] = useState<Aviso>(null);
   const [confirmando, setConfirmando] = useState(false);
+  const [confirmandoEliminar, setConfirmandoEliminar] = useState(false);
   const [trabajando, setTrabajando] = useState(false);
 
   const abrir = () => {
@@ -49,7 +53,11 @@ export default function FilaUsuario({
     const nombre = form.nombre.trim();
     const correo = form.correo.trim().toLowerCase();
     if (!nombre) errs.nombre = 'El nombre es obligatorio';
-    if (!correo.endsWith(`@${DOMINIO_INSTITUCIONAL}`)) errs.correo = `Debe ser @${DOMINIO_INSTITUCIONAL}`;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) errs.correo = 'Escribe un correo válido';
+    // Solo el Alumno está obligado al dominio institucional.
+    else if (form.rol === 'Alumno' && !correo.endsWith(`@${DOMINIO_INSTITUCIONAL}`)) {
+      errs.correo = `El correo del Alumno debe ser @${DOMINIO_INSTITUCIONAL}`;
+    }
     setErrores(errs);
     if (Object.keys(errs).length > 0) return;
 
@@ -92,6 +100,19 @@ export default function FilaUsuario({
     }
   };
 
+  const eliminar = async () => {
+    setTrabajando(true);
+    setAviso(null);
+    try {
+      await eliminarUsuario(u.id_usuario);
+      onEliminado(u.id_usuario);
+    } catch (err) {
+      setConfirmandoEliminar(false);
+      setAviso({ tipo: 'error', texto: err instanceof ApiError ? err.message : 'No se pudo eliminar la cuenta.' });
+      setTrabajando(false);
+    }
+  };
+
   return (
     <li className={`px-5 py-3.5 transition sm:px-6 ${editando ? 'bg-fondo' : 'hover:bg-fondo'}`}>
       <div className="flex items-center justify-between gap-3">
@@ -108,13 +129,19 @@ export default function FilaUsuario({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <InsigniaRol rol={u.rol} />
-          {!editando && !confirmando && (
+          {!editando && !confirmando && !confirmandoEliminar && (
             <>
               <button type="button" onClick={abrir} className={CLASE_BOTON_SECUNDARIO}>Editar</button>
               {!esYo && (
                 <button type="button" onClick={() => setConfirmando(true)}
                   className={`${CLASE_BOTON_SECUNDARIO} ${u.activo ? 'hover:border-error/40 hover:text-error' : 'hover:border-exito/40 hover:text-exito'}`}>
                   {u.activo ? 'Dar de baja' : 'Reactivar'}
+                </button>
+              )}
+              {!esYo && (
+                <button type="button" onClick={() => { setAviso(null); setConfirmandoEliminar(true); }}
+                  className={`${CLASE_BOTON_SECUNDARIO} hover:border-error/40 hover:text-error`}>
+                  Eliminar
                 </button>
               )}
             </>
@@ -140,6 +167,23 @@ export default function FilaUsuario({
               Sí, {u.activo ? 'dar de baja' : 'reactivar'}
             </button>
             <button type="button" onClick={() => setConfirmando(false)} className={CLASE_BOTON_SECUNDARIO}>No</button>
+          </div>
+        </div>
+      )}
+
+      {confirmandoEliminar && (
+        <div className="animate-aparecer mt-3 rounded-xl border border-error/30 bg-red-50 px-4 py-3 text-sm text-red-900">
+          <p>
+            <strong>¿Eliminar definitivamente a {u.nombre}?</strong> La cuenta se borrará y no se puede deshacer.
+            Si tiene inscripciones, constancias u otro historial no se eliminará: en ese caso dale de baja.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" disabled={trabajando} onClick={() => void eliminar()}
+              className="flex h-8 items-center gap-1.5 rounded-lg bg-error px-3 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-60">
+              {trabajando && <Spinner className="h-3.5 w-3.5" />}
+              Sí, eliminar
+            </button>
+            <button type="button" onClick={() => setConfirmandoEliminar(false)} className={CLASE_BOTON_SECUNDARIO}>No</button>
           </div>
         </div>
       )}
