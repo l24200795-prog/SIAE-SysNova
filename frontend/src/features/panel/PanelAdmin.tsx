@@ -41,8 +41,10 @@ const validar = (f: NuevoUsuarioForm): Errores => {
   if (!f.nombre.trim()) e.nombre = 'El nombre es obligatorio';
   const correo = f.correo.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) e.correo = 'Escribe un correo válido';
-  // El login solo acepta el dominio institucional: otro dominio crearía una cuenta sin acceso.
-  else if (!correo.endsWith(`@${DOMINIO_INSTITUCIONAL}`)) e.correo = `Debe ser @${DOMINIO_INSTITUCIONAL}`;
+  // Solo el Alumno está obligado al dominio institucional; los demás roles, cualquier correo.
+  else if (f.rol === 'Alumno' && !correo.endsWith(`@${DOMINIO_INSTITUCIONAL}`)) {
+    e.correo = `El correo del Alumno debe ser @${DOMINIO_INSTITUCIONAL}`;
+  }
   if (f.rol === 'Alumno' && f.matricula.length !== MATRICULA_LONGITUD) {
     e.matricula = `El número de control debe tener exactamente ${MATRICULA_LONGITUD} dígitos`;
   }
@@ -184,6 +186,7 @@ export default function PanelAdmin() {
                   usuario={u}
                   esYo={u.id_usuario === yo?.id_usuario}
                   onCambio={(nuevo) => setUsuarios((lista) => lista.map((x) => (x.id_usuario === nuevo.id_usuario ? nuevo : x)))}
+                  onEliminado={(id) => setUsuarios((lista) => lista.filter((x) => x.id_usuario !== id))}
                 />
               ))}
             </ul>

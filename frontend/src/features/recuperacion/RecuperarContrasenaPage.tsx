@@ -47,7 +47,7 @@ const TITULOS: Record<Paso, { titulo: string; subtitulo: string }> = {
   exito: { titulo: 'Contraseña actualizada', subtitulo: 'Ya puedes entrar con tu nueva contraseña.' },
 };
 
-/** Mismo criterio que el login: correo @pachuca.tecnm.mx o solo el usuario. */
+/** Mismo criterio que el login: cualquier correo, o solo el usuario (se completa con el dominio institucional). */
 const validarCorreo = (valor: string) => validarCampoLogin('identificador', { identificador: valor, contrasena: '' });
 
 /** Mismas reglas que la contraseña del registro. */
@@ -194,9 +194,9 @@ export default function RecuperarContrasenaPage() {
         <form ref={formRef} onSubmit={handleCorreo} noValidate className="space-y-5">
           <Campo
             id="correo"
-            etiqueta="Correo institucional"
+            etiqueta="Correo o usuario"
             error={errores.correo}
-            ayuda={`Ej. l24200824@${DOMINIO_INSTITUCIONAL} o solo l24200824`}
+            ayuda={`Ej. l24200824@${DOMINIO_INSTITUCIONAL}, solo l24200824 o el correo con el que entras`}
           >
             <input
               id="correo"
@@ -207,7 +207,7 @@ export default function RecuperarContrasenaPage() {
               autoCapitalize="none"
               spellCheck={false}
               autoFocus
-              placeholder={`usuario@${DOMINIO_INSTITUCIONAL}`}
+              placeholder="usuario o correo electrónico"
               maxLength={150}
               value={identificador}
               onChange={(e) => {

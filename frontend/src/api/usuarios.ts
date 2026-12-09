@@ -3,7 +3,7 @@
  * backend responde 403 a cualquier otro rol aunque se llame desde el navegador.
  */
 import type { Rol, UsuarioDTO } from './auth';
-import { apiGet, apiPatch, apiPost } from './client';
+import { apiDelete, apiGet, apiPatch, apiPost } from './client';
 
 export interface CrearUsuarioRequest {
   nombre: string;
@@ -29,3 +29,7 @@ export const actualizarUsuario = (
 /** PATCH /usuarios/:id/estado → baja o reactivación lógica (RN-007). */
 export const cambiarEstadoUsuario = (id_usuario: number, activo: boolean): Promise<UsuarioDTO> =>
   apiPatch<UsuarioDTO>(`/usuarios/${id_usuario}/estado`, { activo });
+
+/** DELETE /usuarios/:id → borra la cuenta. 409 si tiene historial (entonces hay que darla de baja). */
+export const eliminarUsuario = (id_usuario: number): Promise<{ mensaje: string }> =>
+  apiDelete<{ mensaje: string }>(`/usuarios/${id_usuario}`);

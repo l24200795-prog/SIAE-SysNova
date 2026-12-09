@@ -5,7 +5,9 @@
  *  1. El usuario llena el formulario; cada campo se valida al salir de él (blur).
  *  2. Al enviar, se valida todo. Si hay errores, NO se llama a la API.
  *  3. Si todo está bien, se envía POST /auth/registro.
- *  4. 201 → mensaje de éxito y se limpia el formulario.
+ *  4. 201 → el alumno que se registró solo inicia sesión automáticamente y
+ *     entra directo a su panel (/alumno). Si lo dio de alta el personal, se
+ *     muestra el mensaje de éxito y se limpia el formulario.
  *     400/409 → se muestran los mensajes del servidor debajo de cada campo.
  *
  * También la abre el personal con sesión desde Expedientes (SCRUM-27), con el
@@ -14,7 +16,7 @@
  * Diseño: AuthLayout + piezas de components/formulario (compartidas con Login).
  */
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { registrarUsuario } from '../../api/auth';
 import { useSesion } from '../../auth/SesionContext';
@@ -54,7 +56,8 @@ const ORDEN_CAMPOS: CampoRegistro[] = ['nombre', 'correo', 'matricula', 'rol', '
 const MENSAJE_SOLO_DIGITOS = 'Solo se permiten números: se ignoraron letras, espacios o símbolos.';
 
 export default function RegisterPage() {
-  const { usuario: personal } = useSesion(); // con sesión, aquí solo llega Administrador o Personal
+  const { usuario: personal, iniciarSesion } = useSesion(); // con sesión, aquí solo llega Administrador o Personal
+  const navigate = useNavigate();
   const { state } = useLocation() as { state: { matricula?: string } | null };
   const [form, setForm] = useState<RegistroForm>({ ...FORM_INICIAL, matricula: limpiarMatricula(state?.matricula ?? '') });
   const [errores, setErrores] = useState<ErroresRegistro>({});
@@ -110,13 +113,27 @@ export default function RegisterPage() {
 
     setEnviando(true);
     try {
+      const correo = form.correo.trim().toLowerCase();
       const usuario = await registrarUsuario({
         nombre: form.nombre.trim(),
-        correo: form.correo.trim().toLowerCase(),
+        correo,
         matricula: form.matricula.trim(),
         contrasena: form.contrasena,
         rol: 'Alumno',
       });
+
+      // Autorregistro: se inicia sesión con la cuenta recién creada y se entra al panel del alumno.
+      // (Con sesión de Administrador/Personal no: se reemplazaría su propia sesión.)
+      if (!personal) {
+        try {
+          await iniciarSesion({ correo, contrasena: form.contrasena });
+          navigate('/alumno', { replace: true });
+          return;
+        } catch {
+          // La cuenta sí se creó: si el inicio automático falla, se ofrece iniciar sesión a mano.
+        }
+      }
+
       setAviso({
         tipo: 'exito',
         texto: personal

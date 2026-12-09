@@ -5,7 +5,8 @@
  *      respuesta es siempre la misma y el trabajo se hace DESPUÉS de responder,
  *      así ni el texto ni la demora revelan si la cuenta existe.
  *   2. verificarCodigo:  código correcto → token aleatorio de un solo uso.
- *   3. restablecer:      token válido → nueva contraseña (mismo BCrypt del registro).
+ *   3. restablecer:      token válido → nueva contraseña (mismo BCrypt del registro)
+ *      y correo de aviso de que la contraseña cambió (sin incluirla).
  *
  * En la BD solo hay hashes: BCrypt para el código (6 dígitos, se puede adivinar
  * por fuerza bruta) y SHA-256 para el token (256 bits aleatorios).
@@ -17,7 +18,7 @@ import { env } from '../../config/env';
 import { AppError } from '../../types/http.types';
 import { actualizarContrasena, buscarPorCorreo } from './identidad.repository';
 import { hashContrasena, hashRelleno, quitarBloqueo } from './identidad.service';
-import { correoConfigurado, enviarCodigo } from './recuperacion.correo';
+import { correoConfigurado, enviarAvisoCambio, enviarCodigo } from './recuperacion.correo';
 import {
   bloquearUsuario,
   buscarCodigoVigente,
@@ -123,5 +124,6 @@ export const restablecer = async (token: string, contrasena: string): Promise<{ 
     return usuario.correo;
   });
   quitarBloqueo(correo); // los intentos con la contraseña olvidada ya no cuentan
+  void enviarAvisoCambio(correo); // en segundo plano: si falla, la contraseña ya cambió igual
   return { mensaje: 'Tu contraseña se actualizó. Ya puedes iniciar sesión.' };
 };

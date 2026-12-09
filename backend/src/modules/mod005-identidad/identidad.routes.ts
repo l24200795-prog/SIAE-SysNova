@@ -9,14 +9,14 @@ import { requireAuth, requireRole } from '../../middlewares/auth.middleware';
 import { validate } from '../../middlewares/validate.middleware';
 import {
   actualizarUsuarioSchema,
-  buildLoginSchema,
   buildRegistroSchema,
   cambiarEstadoUsuarioSchema,
   crearUsuarioSchema,
+  loginSchema,
   idParamsSchema,
   listarUsuariosQuerySchema,
 } from '../../schemas/api.contracts';
-import { cambiarEstado, crear, editar, listar, login, logout, me, registrar } from './identidad.controller';
+import { cambiarEstado, crear, editar, eliminar, listar, login, logout, me, registrar } from './identidad.controller';
 import { recuperacionRouter } from './recuperacion.routes';
 
 export const identidadRouter = Router();
@@ -29,7 +29,7 @@ identidadRouter.post(
 );
 
 // SCRUM-15: sesión con JWT en cookie HttpOnly.
-identidadRouter.post('/login', validate({ body: buildLoginSchema(env.CORREO_DOMINIO_INSTITUCIONAL) }), login);
+identidadRouter.post('/login', validate({ body: loginSchema }), login);
 identidadRouter.post('/logout', logout);
 identidadRouter.get('/me', requireAuth, me);
 
@@ -43,3 +43,4 @@ usuariosRouter.get('/', validate({ query: listarUsuariosQuerySchema }), listar);
 usuariosRouter.post('/', validate({ body: crearUsuarioSchema }), crear);
 usuariosRouter.patch('/:id', validate({ params: idParamsSchema, body: actualizarUsuarioSchema }), editar);
 usuariosRouter.patch('/:id/estado', validate({ params: idParamsSchema, body: cambiarEstadoUsuarioSchema }), cambiarEstado);
+usuariosRouter.delete('/:id', validate({ params: idParamsSchema }), eliminar);

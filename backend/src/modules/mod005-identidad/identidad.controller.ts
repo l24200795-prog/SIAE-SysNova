@@ -19,7 +19,8 @@ import type {
 } from '../../schemas/api.contracts';
 import { AppError, ok } from '../../types/http.types';
 import type { FiltrosUsuarios } from './identidad.repository';
-import { actualizarUsuario, cambiarEstadoUsuario } from './cuentas.service';
+import { actualizarUsuario, cambiarEstadoUsuario, eliminarUsuario } from './cuentas.service';
+import { enviarBienvenida } from './bienvenida.correo';
 import { crearUsuario, iniciarSesion, listarUsuarios, registrarAlumno } from './identidad.service';
 
 /**
@@ -33,6 +34,8 @@ export const registrar = async (req: Request, res: Response, next: NextFunction)
   try {
     const usuario = await registrarAlumno(req.body as RegistroRequest);
     res.status(201).json(ok(usuario));
+    // La cuenta ya está guardada: el correo se envía en segundo plano y un fallo no la afecta.
+    void enviarBienvenida(usuario);
   } catch (err) {
     next(err);
   }
@@ -81,6 +84,8 @@ export const crear = async (req: Request, res: Response, next: NextFunction): Pr
   try {
     const usuario = await crearUsuario(req.body as CrearUsuarioRequest);
     res.status(201).json(ok(usuario));
+    // Igual que en el autorregistro: en segundo plano y sin afectar la cuenta creada.
+    void enviarBienvenida(usuario, 'administrador');
   } catch (err) {
     next(err);
   }
@@ -104,6 +109,18 @@ export const cambiarEstado = async (req: Request, res: Response, next: NextFunct
     const { id } = req.params as unknown as { id: number };
     const { activo } = req.body as CambiarEstadoUsuarioRequest;
     res.status(200).json(ok(await cambiarEstadoUsuario(req.usuario, id, activo)));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** DELETE /api/v1/usuarios/:id (Administrador) → 200. Solo cuentas sin historial. */
+export const eliminar = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (!req.usuario) throw AppError.unauthenticated();
+    const { id } = req.params as unknown as { id: number };
+    await eliminarUsuario(req.usuario, id);
+    res.status(200).json(ok({ mensaje: 'Cuenta eliminada' }));
   } catch (err) {
     next(err);
   }
