@@ -1,15 +1,15 @@
 /**
  * MOD-005 · Identidad — Correo de bienvenida al crear una cuenta (autorregistro o
  * alta por un Administrador).
- * Usa el mismo transporte SMTP (Nodemailer) que la recuperación de contraseña:
- * se configura con las variables SMTP_* de backend/.env.
+ * Se envía con Resend mediante enviarCorreo() (config/correo.ts), configurado con
+ * RESEND_API_KEY y EMAIL_FROM en backend/.env.
  *
  * El envío NUNCA afecta al registro: la cuenta ya está guardada en MySQL cuando se
  * llama, el error solo se registra en consola y la respuesta HTTP no lo espera.
  */
 import { env } from '../../config/env';
 import type { UsuarioDTO } from '../../schemas/api.contracts';
-import { correoConfigurado, remitente, transporte } from './recuperacion.correo';
+import { correoConfigurado, enviarCorreo } from '../../config/correo';
 
 /** Escapa el texto que el usuario escribió (su nombre) antes de meterlo en el HTML. */
 const escaparHtml = (texto: string): string =>
@@ -65,13 +65,10 @@ const plantilla = (usuario: UsuarioDTO, origen: OrigenCuenta) => {
 
 /**
  * Envía el correo de bienvenida sin lanzar errores (se llama sin await).
- * Sin SMTP configurado no hace nada: el registro funciona igual.
+ * Sin RESEND_API_KEY no hace nada: el registro funciona igual.
  */
 export const enviarBienvenida = async (usuario: UsuarioDTO, origen: OrigenCuenta = 'registro'): Promise<void> => {
   if (!correoConfigurado()) return;
-  try {
-    await transporte.sendMail({ from: remitente(), to: usuario.correo, ...plantilla(usuario, origen) });
-  } catch (err) {
-    console.error('[SIAE] No se pudo enviar el correo de bienvenida:', err instanceof Error ? err.message : err);
-  }
+  // enviarCorreo ya registra el fallo; aquí solo se evita que se propague.
+  await enviarCorreo('bienvenida', { to: usuario.correo, ...plantilla(usuario, origen) }).catch(() => undefined);
 };

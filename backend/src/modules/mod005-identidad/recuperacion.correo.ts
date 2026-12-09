@@ -1,28 +1,10 @@
 /**
  * MOD-005 · Identidad — Correos de la recuperación de contraseña (SCRUM-16):
  * el código de verificación y el aviso de que la contraseña cambió.
- * Se envía por SMTP (Gmail) con Nodemailer. Las credenciales viven solo en backend/.env.
+ * Se envían con Resend mediante enviarCorreo() (config/correo.ts).
  */
-import nodemailer from 'nodemailer';
+import { correoConfigurado, enviarCorreo } from '../../config/correo';
 import { env } from '../../config/env';
-
-export const correoConfigurado = (): boolean =>
-  env.SMTP_HOST !== '' && env.SMTP_USER !== '' && env.SMTP_PASSWORD !== '';
-
-/** Transporte SMTP compartido: lo usan este correo y el de bienvenida (bienvenida.correo.ts). */
-export const transporte = nodemailer.createTransport({
-  host: env.SMTP_HOST,
-  port: env.SMTP_PORT,
-  secure: env.SMTP_SECURE,
-  requireTLS: !env.SMTP_SECURE, // en el puerto 587 se exige STARTTLS: nunca viaja sin cifrar
-  auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD },
-  connectionTimeout: 10_000,
-  greetingTimeout: 10_000,
-  socketTimeout: 20_000,
-});
-
-/** Remitente de los correos de SIAE: SMTP_FROM o, si está vacío, SMTP_USER. */
-export const remitente = () => env.SMTP_FROM || { name: 'SIAE ITP', address: env.SMTP_USER };
 
 const plantilla = (codigo: string, minutos: number) => ({
   subject: 'Código para recuperar tu contraseña · SIAE',
@@ -47,13 +29,9 @@ const plantilla = (codigo: string, minutos: number) => ({
 </div>`,
 });
 
-/** Lanza un error si el servidor SMTP no acepta el correo. */
+/** Lanza ErrorCorreo si Resend no acepta el correo (el error ya quedó registrado). */
 export const enviarCodigo = async (correo: string, codigo: string, minutos: number): Promise<void> => {
-  await transporte.sendMail({
-    from: remitente(),
-    to: correo,
-    ...plantilla(codigo, minutos),
-  });
+  await enviarCorreo('codigo-recuperacion', { to: correo, ...plantilla(codigo, minutos) });
 };
 
 const plantillaCambio = (fecha: string, urlLogin: string) => ({
@@ -91,9 +69,6 @@ export const enviarAvisoCambio = async (correo: string): Promise<void> => {
     timeZone: 'America/Mexico_City',
   }).format(new Date());
   const urlLogin = `${env.PUBLIC_APP_URL.replace(/\/+$/, '')}/login`;
-  try {
-    await transporte.sendMail({ from: remitente(), to: correo, ...plantillaCambio(fecha, urlLogin) });
-  } catch (err) {
-    console.error('[SIAE] No se pudo enviar el aviso de cambio de contraseña:', err instanceof Error ? err.message : err);
-  }
+  // enviarCorreo ya registra el fallo; aquí solo se evita que se propague.
+  await enviarCorreo('aviso-cambio-contrasena', { to: correo, ...plantillaCambio(fecha, urlLogin) }).catch(() => undefined);
 };

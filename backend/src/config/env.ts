@@ -69,19 +69,19 @@ const envSchema = z.object({
 
   BCRYPT_COST: z.coerce.number().int().min(10, 'BCrypt requiere costo >= 10 (CA-008-1)').default(12),
 
-  // SMTP (Nodemailer · código de recuperación, SCRUM-16, y correo de bienvenida al
-  // registrarse). Sin host, usuario o contraseña el servidor arranca, pero
-  // POST /auth/forgot-password responde 503 y no se envía la bienvenida.
-  SMTP_HOST: z.string().trim().default(''),
-  SMTP_PORT: z.coerce.number().int().positive().default(587),
-  SMTP_SECURE: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((v) => v === 'true'),
-  SMTP_USER: z.string().trim().default(''),
-  SMTP_PASSWORD: z.string().trim().default(''),
-  /** Vacío: se usa SMTP_USER como remitente. */
-  SMTP_FROM: z.string().trim().default(''),
+  // Resend (API HTTPS; compatible con Render Free, que bloquea SMTP). Correos de
+  // recuperación de contraseña (SCRUM-16) y de bienvenida. Sin RESEND_API_KEY el
+  // servidor arranca, pero POST /auth/forgot-password responde 503 y no se envía la bienvenida.
+  RESEND_API_KEY: z
+    .string()
+    .trim()
+    .default('')
+    .refine((v) => v === '' || v.startsWith('re_'), 'RESEND_API_KEY debe empezar con "re_"'),
+  /**
+   * Remitente. Sin dominio verificado en Resend solo vale onboarding@resend.dev,
+   * y entonces Resend solo entrega al correo de la cuenta de Resend.
+   */
+  EMAIL_FROM: z.string().trim().min(1).default('SIAE ITP <onboarding@resend.dev>'),
 
   UPLOADS_DIR: z.string().default('uploads'),
 

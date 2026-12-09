@@ -18,7 +18,8 @@ import { env } from '../../config/env';
 import { AppError } from '../../types/http.types';
 import { actualizarContrasena, buscarPorCorreo } from './identidad.repository';
 import { hashContrasena, hashRelleno, quitarBloqueo } from './identidad.service';
-import { correoConfigurado, enviarAvisoCambio, enviarCodigo } from './recuperacion.correo';
+import { correoConfigurado, ErrorCorreo } from '../../config/correo';
+import { enviarAvisoCambio, enviarCodigo } from './recuperacion.correo';
 import {
   bloquearUsuario,
   buscarCodigoVigente,
@@ -75,8 +76,9 @@ export const solicitarCodigo = (correo: string): { mensaje: string } => {
     throw new AppError(503, 'INTERNAL_ERROR', 'La recuperación de contraseña no está disponible por el momento.');
   }
   procesarSolicitud(correo).catch((err: unknown) => {
+    if (err instanceof ErrorCorreo) return; // enviarCorreo ya lo registró
     // eslint-disable-next-line no-console
-    console.error('[SIAE] No se pudo enviar el código de recuperación:', err instanceof Error ? err.message : err);
+    console.error('[SIAE] Falló la solicitud de recuperación:', err instanceof Error ? err.message : err);
   });
   return { mensaje: MENSAJE_SOLICITUD };
 };

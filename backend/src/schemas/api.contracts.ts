@@ -958,7 +958,7 @@ export const API_ROUTES = [
   { method: 'POST', path: '/api/v1/auth/registro', modulo: 'MOD-005', ticket: 'SCRUM-11', roles: 'public', body: 'buildRegistroSchema', descripcion: 'Autorregistro de Alumno con correo institucional y matrícula (BCrypt). 201 · 400 · 409' },
   { method: 'POST', path: '/api/v1/auth/logout', modulo: 'MOD-005', ticket: 'SCRUM-15', roles: 'authenticated', descripcion: 'Cierra sesión y limpia la cookie' },
   { method: 'GET', path: '/api/v1/auth/me', modulo: 'MOD-005', ticket: 'SCRUM-15', roles: 'authenticated', descripcion: 'Sesión actual (SesionDTO)' },
-  { method: 'POST', path: '/api/v1/auth/forgot-password', modulo: 'MOD-005', ticket: 'SCRUM-16', roles: 'public', body: 'solicitarRecuperacionSchema', descripcion: 'Envía el código de recuperación por correo (SMTP); respuesta genérica (PROPUESTA)' },
+  { method: 'POST', path: '/api/v1/auth/forgot-password', modulo: 'MOD-005', ticket: 'SCRUM-16', roles: 'public', body: 'solicitarRecuperacionSchema', descripcion: 'Envía el código de recuperación por correo (Resend); respuesta genérica (PROPUESTA)' },
   { method: 'POST', path: '/api/v1/auth/verify-reset-code', modulo: 'MOD-005', ticket: 'SCRUM-16', roles: 'public', body: 'verificarCodigoSchema', descripcion: 'Verifica el código y emite un token de un solo uso (PROPUESTA)' },
   { method: 'POST', path: '/api/v1/auth/reset-password', modulo: 'MOD-005', ticket: 'SCRUM-16', roles: 'public', body: 'restablecerContrasenaSchema', descripcion: 'Restablece la contraseña con el token (PROPUESTA)' },
   { method: 'GET', path: '/api/v1/usuarios', modulo: 'MOD-005', ticket: 'SCRUM-17', roles: ['Administrador'], descripcion: 'Lista usuarios' },
