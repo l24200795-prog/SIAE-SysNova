@@ -22,7 +22,7 @@ function Panel({ titulo, descripcion, modulos }: { titulo: string; descripcion: 
 const primerNombre = (nombre?: string) => nombre?.split(' ')[0] ?? '';
 
 export function PanelAlumno() {
-  const { usuario } = useSesion();
+  const { usuario, actividadesResponsable } = useSesion();
   return (
     <Panel
       titulo={`Hola, ${primerNombre(usuario?.nombre)}`}
@@ -31,6 +31,10 @@ export function PanelAlumno() {
         { titulo: 'Mis créditos', descripcion: 'Consulta tu avance y créditos complementarios acreditados.', ticket: 'SCRUM-32', to: '/alumno/creditos' },
         { titulo: 'Catálogo de actividades', descripcion: 'Talleres disponibles en el periodo vigente.', ticket: 'SCRUM-29', to: '/catalogo' },
         { titulo: 'Mis inscripciones', descripcion: 'Consulta tus talleres del periodo o date de baja.', ticket: 'SCRUM-31', to: '/alumno/inscripciones' },
+        // RN-008: solo aparece si el alumno es promotor (responsable de algún taller).
+        ...(actividadesResponsable.length > 0
+          ? [{ titulo: 'Mis grupos', descripcion: 'Talleres de los que eres promotor y su lista de inscritos (solo lectura).', ticket: 'SCRUM-28', to: '/alumno/grupos' }]
+          : []),
       ]}
     />
   );

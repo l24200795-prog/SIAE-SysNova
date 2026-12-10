@@ -4,7 +4,8 @@
  * Quién puede (la identidad SIEMPRE viene del JWT):
  *   - Administrador y Personal: cualquier taller.
  *   - Docente: solo los talleres de los que es responsable (ACTIVIDAD.id_responsable).
- *   - Alumno promotor (RN-008): solo VER la lista de su taller.
+ *   - Alumno promotor (RN-008): solo VER la lista de su taller, y de ella solo
+ *     matrícula y nombre de los inscritos activos (CA-009-1).
  *   Cualquier otro → 403.
  *
  * Baja de un alumno y cambio de cupo, cada uno en UNA transacción
@@ -42,12 +43,23 @@ const puedeGestionar = (u: UsuarioDTO, id_responsable: number | null): boolean =
 
 const sinPermiso = () => AppError.forbidden('Solo el docente responsable o el personal autorizado pueden administrar este grupo');
 
-export const consultarInscritos = async (usuario: UsuarioDTO, id_actividad: number): Promise<InscritoGrupoDTO[]> => {
+/** Lo que recibe el alumno promotor (RN-008 · CA-009-1): solo matrícula y nombre. */
+export type InscritoLecturaDTO = Pick<InscritoGrupoDTO, 'id_inscripcion' | 'matricula' | 'nombre'>;
+
+export const consultarInscritos = async (
+  usuario: UsuarioDTO,
+  id_actividad: number,
+): Promise<InscritoGrupoDTO[] | InscritoLecturaDTO[]> => {
   const actividad = await buscarResponsable(id_actividad);
   if (!actividad) throw AppError.notFound('La actividad no existe');
   const promotor = usuario.rol === 'Alumno' && actividad.id_responsable === usuario.id_usuario;
   if (!puedeGestionar(usuario, actividad.id_responsable) && !promotor) throw sinPermiso();
-  return listarInscritos(id_actividad);
+  const inscritos = await listarInscritos(id_actividad);
+  if (!promotor) return inscritos;
+  // El promotor no ve correos, bajas ni fechas: solo los inscritos activos.
+  return inscritos
+    .filter((i) => i.estado === 'Activa')
+    .map(({ id_inscripcion, matricula, nombre }) => ({ id_inscripcion, matricula, nombre }));
 };
 
 /** Bloquea la actividad y aplica permiso + periodo activo (común a baja y cupo). */

@@ -18,16 +18,19 @@ import type {
   UsuarioDTO,
 } from '../../schemas/api.contracts';
 import { AppError, ok } from '../../types/http.types';
-import type { FiltrosUsuarios } from './identidad.repository';
+import { listarActividadesResponsable, type FiltrosUsuarios } from './identidad.repository';
 import { actualizarUsuario, cambiarEstadoUsuario, eliminarUsuario } from './cuentas.service';
 import { enviarBienvenida } from './bienvenida.correo';
 import { crearUsuario, iniciarSesion, listarUsuarios, registrarAlumno } from './identidad.service';
 
 /**
- * SesionDTO del contrato. actividades_responsable (RN-008) queda vacío hasta que
- * exista la tabla ACTIVIDAD (MOD-002 · SCRUM-24).
+ * SesionDTO del contrato, con los talleres de los que el usuario es responsable
+ * (permiso dinámico RN-008: docente o alumno promotor).
  */
-const aSesion = (usuario: UsuarioDTO): SesionDTO => ({ usuario, actividades_responsable: [] });
+const aSesion = async (usuario: UsuarioDTO): Promise<SesionDTO> => ({
+  usuario,
+  actividades_responsable: await listarActividadesResponsable(usuario.id_usuario),
+});
 
 /** POST /api/v1/auth/registro → 201 Created con el UsuarioDTO. */
 export const registrar = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -47,7 +50,7 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
     const { contrasena_hash, ...usuario } = await iniciarSesion(req.body as LoginRequest);
     const token = emitirToken(usuario, contrasena_hash);
     res.cookie(env.COOKIE_NAME, token, opcionesCookie(token));
-    res.status(200).json(ok(aSesion(usuario)));
+    res.status(200).json(ok(await aSesion(usuario)));
   } catch (err) {
     next(err);
   }
@@ -60,12 +63,13 @@ export const logout = (_req: Request, res: Response): void => {
 };
 
 /** GET /api/v1/auth/me → sesión actual (requireAuth ya cargó req.usuario). */
-export const me = (req: Request, res: Response, next: NextFunction): void => {
-  if (!req.usuario) {
-    next(AppError.unauthenticated());
-    return;
+export const me = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (!req.usuario) throw AppError.unauthenticated();
+    res.status(200).json(ok(await aSesion(req.usuario)));
+  } catch (err) {
+    next(err);
   }
-  res.status(200).json(ok(aSesion(req.usuario)));
 };
 
 /** GET /api/v1/usuarios (Administrador) → lista paginada. */

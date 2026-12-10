@@ -63,6 +63,13 @@ export interface InscritoGrupoDTO {
 export const listarInscritos = (id_actividad: number): Promise<InscritoGrupoDTO[]> =>
   apiGet<InscritoGrupoDTO[]>(`/actividades/${id_actividad}/inscritos`);
 
+/** Lo que recibe el alumno promotor (RN-008 · CA-009-1): solo matrícula y nombre de los inscritos activos. */
+export type InscritoLecturaDTO = Pick<InscritoGrupoDTO, 'id_inscripcion' | 'matricula' | 'nombre'>;
+
+/** GET /actividades/:id/inscritos como alumno promotor → lista del grupo en modo lectura. */
+export const listarGrupoLectura = (id_actividad: number): Promise<InscritoLecturaDTO[]> =>
+  apiGet<InscritoLecturaDTO[]>(`/actividades/${id_actividad}/inscritos`);
+
 /** PATCH /actividades/:id/inscritos/:id_inscripcion/baja. Solo después de confirmar en pantalla. */
 export const darDeBajaInscrito = (
   id_actividad: number,

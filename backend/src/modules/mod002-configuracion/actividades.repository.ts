@@ -115,8 +115,11 @@ export const buscarActividadPorId = async (id_actividad: number): Promise<Activi
 
 /* ---- Gestión de talleres (SCR-006 · SCRUM-24) ----------------------------- */
 
-/** Quién puede ser responsable de un taller: docente o personal con cuenta activa. */
-const ES_RESPONSABLE_VALIDO = "rol IN ('Docente', 'Personal') AND activo = TRUE";
+/**
+ * Quién puede ser responsable de un taller: docente, personal o alumno promotor
+ * con cuenta activa (RN-008: el alumno conserva su rol y solo puede VER su grupo).
+ */
+const ES_RESPONSABLE_VALIDO = "rol IN ('Docente', 'Personal', 'Alumno') AND activo = TRUE";
 
 export const listarOpciones = async (): Promise<OpcionesActividadDTO> => {
   const [periodos] = await pool.execute<RowDataPacket[]>(

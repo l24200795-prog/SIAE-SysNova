@@ -232,3 +232,15 @@ export const eliminarUsuario = async (conn: PoolConnection, id_usuario: number):
   await conn.execute("DELETE FROM INSCRIPCION WHERE id_alumno = ? AND estado = 'Cancelada'", [id_usuario]);
   await conn.execute('DELETE FROM USUARIO WHERE id_usuario = ?', [id_usuario]);
 };
+
+/**
+ * IDs de los talleres (que no están dados de baja) de los que el usuario es
+ * responsable. Es el permiso dinámico RN-008: el alumno promotor sigue siendo Alumno.
+ */
+export const listarActividadesResponsable = async (id_usuario: number): Promise<number[]> => {
+  const [rows] = await pool.execute<(RowDataPacket & { id_actividad: number })[]>(
+    "SELECT id_actividad FROM ACTIVIDAD WHERE id_responsable = ? AND estado <> 'Inactiva' ORDER BY id_actividad",
+    [id_usuario],
+  );
+  return rows.map((r) => r.id_actividad);
+};
