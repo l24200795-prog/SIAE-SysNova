@@ -1,7 +1,7 @@
 /**
  * MOD-005 · Identidad — Correos de la recuperación de contraseña (SCRUM-16):
  * el código de verificación y el aviso de que la contraseña cambió.
- * Se envían con Resend mediante enviarCorreo() (config/correo.ts).
+ * Se envían mediante enviarCorreo() (config/correo.ts): Brevo o Resend.
  */
 import { correoConfigurado, enviarCorreo } from '../../config/correo';
 import { env } from '../../config/env';
@@ -29,7 +29,7 @@ const plantilla = (codigo: string, minutos: number) => ({
 </div>`,
 });
 
-/** Lanza ErrorCorreo si Resend no acepta el correo (el error ya quedó registrado). */
+/** Lanza ErrorCorreo si el proveedor no acepta el correo (el error ya quedó registrado). */
 export const enviarCodigo = async (correo: string, codigo: string, minutos: number): Promise<void> => {
   await enviarCorreo('codigo-recuperacion', { to: correo, ...plantilla(codigo, minutos) });
 };

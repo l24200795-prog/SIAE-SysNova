@@ -69,17 +69,24 @@ const envSchema = z.object({
 
   BCRYPT_COST: z.coerce.number().int().min(10, 'BCrypt requiere costo >= 10 (CA-008-1)').default(12),
 
-  // Resend (API HTTPS; compatible con Render Free, que bloquea SMTP). Correos de
-  // recuperación de contraseña (SCRUM-16) y de bienvenida. Sin RESEND_API_KEY el
-  // servidor arranca, pero POST /auth/forgot-password responde 503 y no se envía la bienvenida.
+  // Correo por API HTTPS (Render Free bloquea SMTP): recuperación de contraseña
+  // (SCRUM-16) y bienvenida. Se usa Brevo si hay BREVO_API_KEY; si no, Resend si hay
+  // RESEND_API_KEY. Sin ninguna el servidor arranca, pero POST /auth/forgot-password
+  // responde 503 y no se envía la bienvenida.
+  BREVO_API_KEY: z
+    .string()
+    .trim()
+    .default('')
+    .refine((v) => v === '' || v.startsWith('xkeysib-'), 'BREVO_API_KEY debe empezar con "xkeysib-"'),
   RESEND_API_KEY: z
     .string()
     .trim()
     .default('')
     .refine((v) => v === '' || v.startsWith('re_'), 'RESEND_API_KEY debe empezar con "re_"'),
   /**
-   * Remitente. Sin dominio verificado en Resend solo vale onboarding@resend.dev,
-   * y entonces Resend solo entrega al correo de la cuenta de Resend.
+   * Remitente: "Nombre <correo>" o solo el correo.
+   * Brevo: un remitente verificado en Brevo (p. ej. el Gmail de SIAE).
+   * Resend sin dominio verificado: onboarding@resend.dev (solo entrega al correo de la cuenta).
    */
   EMAIL_FROM: z.string().trim().min(1).default('SIAE ITP <onboarding@resend.dev>'),
 

@@ -1,8 +1,8 @@
 /**
  * MOD-005 · Identidad — Correo de bienvenida al crear una cuenta (autorregistro o
  * alta por un Administrador).
- * Se envía con Resend mediante enviarCorreo() (config/correo.ts), configurado con
- * RESEND_API_KEY y EMAIL_FROM en backend/.env.
+ * Se envía mediante enviarCorreo() (config/correo.ts): Brevo o Resend, según
+ * BREVO_API_KEY / RESEND_API_KEY y EMAIL_FROM en backend/.env.
  *
  * El envío NUNCA afecta al registro: la cuenta ya está guardada en MySQL cuando se
  * llama, el error solo se registra en consola y la respuesta HTTP no lo espera.
@@ -65,7 +65,7 @@ const plantilla = (usuario: UsuarioDTO, origen: OrigenCuenta) => {
 
 /**
  * Envía el correo de bienvenida sin lanzar errores (se llama sin await).
- * Sin RESEND_API_KEY no hace nada: el registro funciona igual.
+ * Sin proveedor de correo configurado no hace nada: el registro funciona igual.
  */
 export const enviarBienvenida = async (usuario: UsuarioDTO, origen: OrigenCuenta = 'registro'): Promise<void> => {
   if (!correoConfigurado()) return;

@@ -56,7 +56,7 @@ SIAE es un **monolito modular**: un solo backend desplegable, organizado en mód
                               │ MySQL 8.0      │      │ Carpeta        │
                               │ InnoDB · 3FN   │      │ uploads/       │
                               └────────────────┘      └───────────────┘
-                                      Resend (API HTTPS) → correo
+                                 Brevo o Resend (API HTTPS) → correo
 ```
 
 Se ejecuta directamente en Windows: MySQL 8.0 como servicio local, backend y frontend con `npm` (ver [Puesta en marcha](#puesta-en-marcha)).
@@ -82,7 +82,7 @@ Se ejecuta directamente en Windows: MySQL 8.0 como servicio local, backend y fro
 | Autenticación | JWT en cookie `HttpOnly`/`Secure`/`SameSite` · BCrypt (costo >= 10) |
 | Autorización | Middleware RBAC: Administrador, Personal, Docente, Alumno (+ permiso dinámico de promotor RN-008) |
 | Archivos | Multer (PDF, DOCX, JPG, PNG; tamaño máximo desde `PARAMETRO_SISTEMA`) |
-| Correo | Resend (API HTTPS; compatible con Render Free) |
+| Correo | Brevo o Resend (API HTTPS; compatible con Render Free) |
 | Infraestructura | Windows · MySQL 8.0 local · Node.js/npm (sin contenedores) |
 
 ### Paleta institucional (Tailwind)
@@ -150,7 +150,7 @@ modXXX-nombre/
 | **MOD-002 Configuración** | Periodos lectivos, aulas, talleres (baja lógica), `PARAMETRO_SISTEMA` | SCRUM-18, 19, 24, 25 |
 | **MOD-003 Evaluador** | Captura de asistencia/evidencias, motor automático de créditos, estado "Liberado", expedientes, constancias con folio y QR | SCRUM-27, 32, 34, 35, 36, 37, 38 |
 | **MOD-004 Materiales** | Repositorio de materiales por taller (Multer) | SCRUM-33 |
-| **MOD-005 Identidad/RBAC** | Login BCrypt + JWT, bloqueo por fuerza bruta, recuperación de contraseña por correo (Resend), cuentas y roles | SCRUM-15, 16, 17 |
+| **MOD-005 Identidad/RBAC** | Login BCrypt + JWT, bloqueo por fuerza bruta, recuperación de contraseña por correo (Brevo/Resend), cuentas y roles | SCRUM-15, 16, 17 |
 
 ---
 
@@ -293,8 +293,9 @@ Edita `backend\.env`:
 | `DB_NAME` | `siae` |
 | `DB_USER` / `DB_PASSWORD` | el usuario creado en el paso 3 |
 | `JWT_SECRET`, `COOKIE_SECRET` | cadenas aleatorias: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
-| `RESEND_API_KEY` | API key de [Resend](https://resend.com/api-keys) (empieza con `re_`); sin ella la recuperación de contraseña responde 503 y no se envía la bienvenida |
-| `EMAIL_FROM` | Remitente. Sin dominio verificado: `SIAE ITP <onboarding@resend.dev>` (solo entrega al correo de tu cuenta de Resend). Prueba: `npm run correo:prueba -- tu@correo.com` |
+| `BREVO_API_KEY` | API key de [Brevo](https://app.brevo.com/settings/keys/api) (`xkeysib-...`). Tiene prioridad sobre Resend; no requiere dominio propio |
+| `RESEND_API_KEY` | API key de [Resend](https://resend.com/api-keys) (`re_...`); se usa si no hay `BREVO_API_KEY`. Sin ninguna de las dos la recuperación responde 503 y no se envía la bienvenida |
+| `EMAIL_FROM` | Remitente. Brevo: un remitente verificado en Brevo (p. ej. `SIAE ITP <siae@gmail.com>`). Resend: un correo de tu dominio verificado. Prueba: `npm run correo:prueba -- tu@correo.com` |
 | `UPLOADS_DIR` | `../uploads` (materiales en la carpeta `uploads\materiales` de la raíz) |
 | `SEED_ADMIN_PASSWORD` | contraseña temporal del administrador inicial |
 | `PUBLIC_APP_URL` | URL pública del frontend; el QR de las constancias apunta a `<PUBLIC_APP_URL>/verificar/...` |
@@ -382,14 +383,14 @@ Flujo en `/recuperar-contrasena`: correo → código de 6 dígitos → nueva con
 
 | Endpoint (público) | Qué hace |
 |---|---|
-| `POST /api/v1/auth/forgot-password` | Envía el código por correo. Respuesta genérica: no revela si la cuenta existe. `503` si falta `RESEND_API_KEY` |
+| `POST /api/v1/auth/forgot-password` | Envía el código por correo. Respuesta genérica: no revela si la cuenta existe. `503` si no hay `BREVO_API_KEY` ni `RESEND_API_KEY` |
 | `POST /api/v1/auth/verify-reset-code` | Código correcto → token de un solo uso. `400` si es incorrecto, venció o agotó intentos |
 | `POST /api/v1/auth/reset-password` | Token → nueva contraseña (BCrypt) |
 
 - El código vence en 10 minutos, admite 5 intentos y se guarda solo como hash. Pedir otro anula el anterior (espera de 60 s, máximo 5 por hora).
 - Al cambiar la contraseña se cierran las sesiones abiertas: el JWT lleva una huella de la contraseña.
 - Requiere la tabla `RECUPERACION_CONTRASENA` de `database/schema.sql`.
-- El correo sale por Resend desde `EMAIL_FROM`. Para entregar a cualquier destinatario hay que verificar un dominio propio en Resend; el plan gratuito permite 100 correos al día.
+- El correo sale desde `EMAIL_FROM` por Brevo (gratis: 300 al día, remitente verificado, sin dominio propio) o por Resend (gratis: 100 al día; para entregar a cualquiera requiere un dominio verificado).
 
 ### Periodos y aulas (SCRUM-18 · SCRUM-19)
 
