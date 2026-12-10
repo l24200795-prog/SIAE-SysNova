@@ -1,12 +1,14 @@
 /**
  * Marco de los paneles con sesión iniciada: barra superior con la identidad
- * del usuario, su rol y el botón para cerrar sesión.
+ * del usuario, su rol y el botón para cerrar sesión, y barra lateral con las
+ * secciones de su rol (ver BarraLateral).
  */
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Rol } from '../../api/auth';
 import { useSesion } from '../../auth/SesionContext';
 import { Logo, Spinner } from '../../components/formulario';
+import BarraLateral, { menuPorRol } from './BarraLateral';
 
 const COLOR_ROL: Record<Rol, string> = {
   Administrador: 'bg-institucional/10 text-institucional ring-institucional/20',
@@ -25,9 +27,12 @@ export function InsigniaRol({ rol }: { rol: Rol }) {
 
 export default function PanelLayout(props: { titulo: string; descripcion: string; children: ReactNode }) {
   const { titulo, descripcion, children } = props;
-  const { usuario, cerrarSesion } = useSesion();
+  const { usuario, actividadesResponsable, cerrarSesion } = useSesion();
   const navigate = useNavigate();
   const [saliendo, setSaliendo] = useState(false);
+  const [menuAbierto, setMenuAbierto] = useState(false);
+  const cerrarMenu = useCallback(() => setMenuAbierto(false), []);
+  const grupos = usuario ? menuPorRol(usuario.rol, actividadesResponsable.length > 0) : [];
 
   const salir = async () => {
     setSaliendo(true);
@@ -38,8 +43,22 @@ export default function PanelLayout(props: { titulo: string; descripcion: string
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 border-b border-slate-200/80 bg-superficie/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
+            {usuario && (
+              <button
+                type="button"
+                onClick={() => setMenuAbierto(true)}
+                aria-label="Abrir menú"
+                aria-expanded={menuAbierto}
+                aria-controls="menu-lateral"
+                className="-ml-1 rounded-lg p-2 text-slate-600 transition hover:bg-fondo hover:text-texto focus:outline-none focus-visible:ring-4 focus-visible:ring-primario/20 lg:hidden"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              </button>
+            )}
             <Logo />
             <div className="min-w-0">
               <p className="text-sm font-bold tracking-wide text-institucional">SIAE · ITP</p>
@@ -69,13 +88,16 @@ export default function PanelLayout(props: { titulo: string; descripcion: string
         </div>
       </header>
 
-      <main className="animate-aparecer mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold tracking-tight text-texto sm:text-3xl">{titulo}</h1>
-          <p className="mt-1.5 text-sm text-slate-600">{descripcion}</p>
-        </div>
-        {children}
-      </main>
+      <div className="mx-auto flex max-w-7xl">
+        {usuario && <BarraLateral grupos={grupos} abierta={menuAbierto} onCerrar={cerrarMenu} />}
+        <main className="animate-aparecer min-w-0 flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-10">
+          <div className="mb-8">
+            <h1 className="text-2xl font-bold tracking-tight text-texto sm:text-3xl">{titulo}</h1>
+            <p className="mt-1.5 text-sm text-slate-600">{descripcion}</p>
+          </div>
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
