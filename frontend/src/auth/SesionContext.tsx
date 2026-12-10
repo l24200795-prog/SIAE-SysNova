@@ -26,6 +26,8 @@ export const INICIO_POR_ROL: Record<Rol, string> = {
 
 interface SesionContextValue {
   usuario: UsuarioDTO | null;
+  /** Talleres de los que es responsable (RN-008: docente o alumno promotor). */
+  actividadesResponsable: number[];
   /** true mientras se consulta /auth/me al abrir la app. */
   cargando: boolean;
   iniciarSesion: (datos: LoginRequest) => Promise<UsuarioDTO>;
@@ -36,12 +38,17 @@ const SesionContext = createContext<SesionContextValue | null>(null);
 
 export function SesionProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<UsuarioDTO | null>(null);
+  const [actividadesResponsable, setActividadesResponsable] = useState<number[]>([]);
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
     let vigente = true;
     obtenerSesion()
-      .then((s) => vigente && setUsuario(s.usuario))
+      .then((s) => {
+        if (!vigente) return;
+        setUsuario(s.usuario);
+        setActividadesResponsable(s.actividades_responsable ?? []);
+      })
       .catch(() => vigente && setUsuario(null)) // 401 = sin sesión
       .finally(() => vigente && setCargando(false));
     return () => {
@@ -52,6 +59,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   const iniciarSesion = useCallback(async (datos: LoginRequest) => {
     const sesion = await iniciarSesionApi(datos);
     setUsuario(sesion.usuario);
+    setActividadesResponsable(sesion.actividades_responsable ?? []);
     return sesion.usuario;
   }, []);
 
@@ -60,12 +68,13 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       await cerrarSesionApi();
     } finally {
       setUsuario(null);
+      setActividadesResponsable([]);
     }
   }, []);
 
   const valor = useMemo(
-    () => ({ usuario, cargando, iniciarSesion, cerrarSesion }),
-    [usuario, cargando, iniciarSesion, cerrarSesion],
+    () => ({ usuario, actividadesResponsable, cargando, iniciarSesion, cerrarSesion }),
+    [usuario, actividadesResponsable, cargando, iniciarSesion, cerrarSesion],
   );
   return <SesionContext.Provider value={valor}>{children}</SesionContext.Provider>;
 }

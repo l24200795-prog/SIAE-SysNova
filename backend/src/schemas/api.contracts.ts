@@ -510,7 +510,7 @@ export type ActividadDTO = z.infer<typeof actividadDtoSchema>;
 export const opcionesActividadDtoSchema = z.object({
   periodos: z.array(periodoDtoSchema.pick({ id_periodo: true, nombre: true, estado: true })),
   aulas: z.array(aulaDtoSchema),
-  /** Docentes y Personal activos. */
+  /** Docentes, Personal y Alumnos promotores (RN-008) activos. */
   responsables: z.array(usuarioDtoSchema.pick({ id_usuario: true, nombre: true, rol: true })),
 });
 export type OpcionesActividadDTO = z.infer<typeof opcionesActividadDtoSchema>;

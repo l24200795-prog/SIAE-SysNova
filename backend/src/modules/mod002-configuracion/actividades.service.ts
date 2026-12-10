@@ -102,7 +102,7 @@ const validarReferencias = async (
     campos.push(campo('id_aula', 'El aula no existe'));
   }
   if (d.id_responsable !== undefined && !(await responsableValido(conn, d.id_responsable))) {
-    campos.push(campo('id_responsable', 'El responsable debe ser un docente o personal con cuenta activa'));
+    campos.push(campo('id_responsable', 'El responsable debe ser un docente, personal o alumno promotor con cuenta activa'));
   }
   if (campos.length > 0) throw AppError.badRequest('Revisa el periodo, el aula y el responsable', { campos });
 };

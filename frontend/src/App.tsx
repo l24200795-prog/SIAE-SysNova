@@ -15,6 +15,7 @@ import { PanelAlumno, PanelDocente, PanelPersonal } from './features/panel/Panel
 import ParametrosPage from './features/parametros/ParametrosPage';
 import PeriodosPage from './features/periodos/PeriodosPage';
 import RegisterPage from './features/registro/RegisterPage';
+import MisGruposPage from './features/talleres/MisGruposPage';
 import MisTalleresPage from './features/talleres/MisTalleresPage';
 import TalleresPage from './features/talleres/TalleresPage';
 import VerificarConstanciaPage from './features/verificacion/VerificarConstanciaPage';
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="/alumno"element={<RutaProtegida roles={['Alumno']}><PanelAlumno /></RutaProtegida>} />
           <Route path="/alumno/inscripciones" element={<RutaProtegida roles={['Alumno']}><MisInscripcionesPage /></RutaProtegida>} />
           <Route path="/alumno/creditos" element={<RutaProtegida roles={['Alumno']}><MisCreditosPage /></RutaProtegida>} />
+          <Route path="/alumno/grupos" element={<RutaProtegida roles={['Alumno']}><MisGruposPage /></RutaProtegida>} />
           <Route path="/docente/talleres" element={<RutaProtegida roles={['Docente']}><MisTalleresPage /></RutaProtegida>} />
           <Route path="/docente"element={<RutaProtegida roles={['Docente']}><PanelDocente /></RutaProtegida>} />
           <Route path="/personal" element={<RutaProtegida roles={['Personal']}><PanelPersonal /></RutaProtegida>} />
